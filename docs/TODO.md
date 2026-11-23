@@ -38,10 +38,22 @@ Cuotas y Turnstile quedaron en `ccbc770` y `421b62f`. Pasaron 15 pruebas de cuot
 
 ## Backend
 
-- [ ] Implementar verificación de correo al registrarse; actualmente se acepta cualquier dirección sin confirmación.
+- [x] Implementar la verificación de correo en el registro. El alta se completa al canjear el enlace y elegir nombre y contraseña. Las cuentas existentes conservan su acceso y su estado activo o inactivo.
+- [ ] Elegir y aprobar el proveedor de correo antes de conectar un servicio real. Configurar el remitente y el origen HTTPS del frontend, aplicar la migración `67a9df5306ba` y comprobar la entrega de extremo a extremo antes de habilitar nuevas altas en producción.
 - [x] Aislar en `execute_pending` los fallos de flush por recurrencia. La prueba en `ci/test_recurring_transactions.py` provoca un fallo de PostgreSQL al actualizar la recurrencia intermedia y comprueba que las dos válidas persisten y avanzan. La fallida conserva su fecha y no deja movimiento. El reintento conserva los IDs de los dos movimientos y devuelve cero ejecuciones nuevas.
 - [x] Implementar la tarea de recurrencias automáticas sin login y cierre de metas vencidas. El comando y `POST /recurring-transactions/execute-pending` usan el mismo servicio. PostgreSQL bloquea las recurrencias mientras se confirma el movimiento, sus asignaciones, el avance de fecha y la notificación. Cada invocación procesa hasta una fecha por recurrencia; si quedan fechas atrasadas, las siguientes invocaciones las procesan en orden. Las recurrencias manuales conservan su flujo de confirmación y su aviso al iniciar sesión.
 - [ ] Configurar el cron en el entorno desplegado y verificar que se ejecuta con la zona horaria esperada. Siguen pendientes los demás puntos del paso 4.
+
+### Verificación de correo
+
+- `POST /users/register` recibe `{mail}` y acepta la solicitud con `202`. `POST /users/resend-verification` recibe el mismo cuerpo y responde igual para direcciones existentes, desconocidas y pendientes. El registro y el reenvío usan Turnstile cuando está configurado y cuotas públicas por IP. Confirmación y reenvío comparten el límite independiente `RATE_LIMIT_EMAIL_VERIFICATION` (por defecto `10/600`).
+- El enlace lleva el token en el fragmento y vence a los 30 minutos. La base guarda su hash. `POST /users/verify-email` recibe `{token, name, password}` y, al responder `201`, crea la cuenta activa y su cartera General y consume el token en la misma transacción. El login conserva su contrato y solo funciona una vez creada la cuenta.
+- Los reenvíos exitosos sustituyen el enlace anterior y se espacian al menos un minuto. Si falla la primera entrega, se conserva la solicitud. Si falla un reenvío, el enlace anterior sigue siendo válido hasta su caducidad. El fallo se registra sin dirección ni token. Una solicitud aceptada indica que se puede intentar la entrega, que se realiza después de responder.
+- Para pruebas locales, crea un directorio privado y configura `EMAIL_TEST_OUTBOX` con su ruta dentro del entorno donde corre el backend. Configura `EMAIL_VERIFICATION_FRONTEND_ORIGIN` con el origen de la SPA (por defecto `http://localhost:3000`). Tras solicitar el registro, abre el enlace del archivo `.eml` generado. Aplica `alembic upgrade head` antes de usar el flujo con el esquema existente. El buzón local se desactiva con `ENVIRONMENT=production`. Con el transporte sin configurar, el registro y el reenvío responden `503` para todas las direcciones. El login y la confirmación de enlaces ya emitidos siguen disponibles.
+
+**Validación de la verificación.** En PostgreSQL 15.20 desechable pasaron 30 pruebas enfocadas (`python -m pytest ci/test_email_verification.py ci/test_password.py ci/test_captcha.py -o addopts= -q`) y las 111 de la suite (`python -m pytest ci -o addopts= -q`). La suite emitió los dos avisos preexistentes de serialización de Pydantic en metas. En otra base desechable pasaron la actualización, la bajada a la revisión anterior, la vuelta a `head` y `alembic check`. Una cuenta creada antes de la migración pudo iniciar sesión después de aplicarla. Pasaron el build de frontend y `git diff --check`. Vite avisó por el tamaño del bundle. Lint pasó de 29 a 28 errores preexistentes, sin errores nuevos.
+
+En Chromium, con PostgreSQL desechable y el buzón `.eml`, pasaron la solicitud de alta, el rechazo del login previo, el reenvío, el rechazo del enlace sustituido, la confirmación con el enlace nuevo, el rechazo de su reutilización y el login hasta Resumen. Turnstile se desactivó en el recorrido y el minuto de espera para reenviar se simuló en la base de prueba. Las pruebas de integración cubren Turnstile y el límite entre envíos.
 
 ### Invocar la tarea programada
 
@@ -71,7 +83,7 @@ En cada pasada, la tarea registra las recurrencias automáticas vencidas de cuen
 - [ ] Exponer `Retry-After` mediante CORS para que el frontend pueda mostrar el tiempo de espera cuando la API responda con 429 desde otro origen.
 - [ ] Programar la purga de logs (`python -m app.scripts.purge_logs --apply`) y definir su retención.
 - [ ] Evaluar sustituir los tokens en `localStorage` por cookies `httpOnly` con `SameSite` y protección CSRF; requiere modificar el flujo de autenticación.
-- [ ] Evitar la enumeración de cuentas en `POST /users/register`, coordinándolo con el flujo de confirmación por correo.
+- [x] Usar la misma respuesta de aceptación para las direcciones elegibles, existentes y desconocidas en las solicitudes válidas de registro y reenvío.
 - [ ] Evaluar un almacenamiento compartido para límites y cuotas si se usan varios procesos o instancias: actualmente viven en memoria y se reinician con el proceso.
 
 ## Frontend

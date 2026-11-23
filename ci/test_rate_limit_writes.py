@@ -90,21 +90,20 @@ def test_export_is_limited_despite_being_a_get(client, make_user, login, rate_li
     assert client.get("/transactions/export", headers=headers).status_code == 429
 
 
-def test_register_is_limited_by_ip_without_a_token(client, rate_limits_on):
-    """El registro es el unico endpoint que crea filas sin sesion, asi que su
-    cuota va por IP y no por usuario."""
+def test_register_is_limited_by_ip_without_a_token(client, rate_limits_on, verification_outbox):
+    """El registro usa cuota por IP y no por usuario."""
     rate_limits_on(Tier.PUBLIC, limit=2, window_seconds=3600)
 
     for i in range(2):
         resp = client.post(
             "/users/register",
-            json={"name": f"U{i}", "mail": f"u{i}@test.com", "password": "Nueva#2026x"},
+            json={"mail": f"u{i}@test.com"},
         )
-        assert resp.status_code == 201, resp.text
+        assert resp.status_code == 202, resp.text
 
     resp = client.post(
         "/users/register",
-        json={"name": "U3", "mail": "u3@test.com", "password": "Nueva#2026x"},
+        json={"mail": "u3@test.com"},
     )
     assert resp.status_code == 429
     assert int(resp.headers["Retry-After"]) > 0

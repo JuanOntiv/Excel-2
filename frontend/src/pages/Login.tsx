@@ -18,6 +18,7 @@ export default function Login() {
   // refresh token deja de ser válido (ver api/client.tsx); Settings redirige
   // con ?session=password_changed tras un cambio de contraseña.
   const [searchParams] = useSearchParams();
+  const emailVerified = searchParams.get("email") === "verified";
   const sessionParam = searchParams.get("session");
   // Ojo con el texto: la sesión NO caduca por inactividad. Dura mientras el
   // refresh token siga vivo (14 días, REFRESH_TOKEN_EXPIRE_DAYS) o hasta que algo lo revoque —cambio de
@@ -99,9 +100,9 @@ export default function Login() {
         <div className="rounded-xl border border-line-light dark:border-line-dark bg-surface-elevated-light dark:bg-surface-elevated-dark p-6 sm:p-8">
           <h1 className="text-2xl font-semibold mb-6 text-center">Iniciar sesión</h1>
 
-          {sessionNotice && !error && (
+          {(sessionNotice || emailVerified) && !error && (
             <div className="mb-4 rounded-lg border border-line-light dark:border-line-dark bg-surface-light dark:bg-surface-dark px-3 py-2 text-sm text-ink-muted-light dark:text-ink-muted-dark">
-              {sessionNotice}
+              {sessionNotice ?? "Correo confirmado. Ya puedes iniciar sesión."}
             </div>
           )}
 
@@ -148,6 +149,9 @@ export default function Login() {
               {isSubmitting ? "Ingresando..." : "Iniciar sesión"}
             </button>
           </form>
+          <Link to="/resend-verification" className="mt-4 inline-block text-sm font-medium text-accent underline">
+            Reenviar enlace de verificación
+          </Link>
         </div>
 
         <p className="text-sm text-ink-muted-light dark:text-ink-muted-dark mt-6 text-center">

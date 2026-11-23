@@ -117,6 +117,14 @@ class Settings:
     RATE_LIMIT_SYSTEM: Quota = _parse_quota(os.getenv("RATE_LIMIT_SYSTEM"), "20/60")
     RATE_LIMIT_PUBLIC_REGISTER: Quota = _parse_quota(os.getenv("RATE_LIMIT_PUBLIC_REGISTER"), "3/3600")
 
+    RATE_LIMIT_EMAIL_VERIFICATION: Quota = _parse_quota(os.getenv("RATE_LIMIT_EMAIL_VERIFICATION"), "10/600")
+
+    # --- Verificación de correo ---
+    EMAIL_TEST_OUTBOX: str = os.getenv("EMAIL_TEST_OUTBOX", "")
+    EMAIL_VERIFICATION_FRONTEND_ORIGIN: str = os.getenv(
+        "EMAIL_VERIFICATION_FRONTEND_ORIGIN", "http://localhost:3000"
+    )
+
     # --- Captcha (Cloudflare Turnstile) ---
     # Apagado por defecto para que dev, CI y cualquier arranque sin configurar
     # funcionen igual que antes. En produccion, encenderlo sin secret es un

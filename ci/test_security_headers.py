@@ -38,16 +38,16 @@ def test_oversized_body_is_413(client, monkeypatch):
     monkeypatch.setattr(settings, "MAX_REQUEST_BYTES", 100, raising=False)
     resp = client.post(
         "/users/register",
-        json={"name": "X" * 500, "mail": "grande@test.com", "password": "Fuerte#2026x"},
+        json={"mail": "X" * 500 + "@test.com"},
     )
     assert resp.status_code == 413
     assert resp.json()["detail"] == "Request body too large"
 
 
-def test_normal_body_passes_the_size_check(client, monkeypatch):
+def test_normal_body_passes_the_size_check(client, monkeypatch, verification_outbox):
     monkeypatch.setattr(settings, "MAX_REQUEST_BYTES", 100_000, raising=False)
     resp = client.post(
         "/users/register",
-        json={"name": "X", "mail": "normal@test.com", "password": "Fuerte#2026x"},
+        json={"mail": "normal@test.com"},
     )
-    assert resp.status_code == 201
+    assert resp.status_code == 202

@@ -78,9 +78,18 @@ function App() {
               path="/register"
               element={
                 <PublicOnlyRoute>
-                  <Register />
+                  <Register key="register" />
                 </PublicOnlyRoute>
               }
+            />
+
+            <Route
+              path="/resend-verification"
+              element={<PublicOnlyRoute><Register key="resend" mode="resend" /></PublicOnlyRoute>}
+            />
+            <Route
+              path="/verify-email"
+              element={<PublicOnlyRoute><Register key="confirm" mode="confirm" /></PublicOnlyRoute>}
             />
 
             <Route

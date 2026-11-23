@@ -52,6 +52,7 @@ class Tier(str, Enum):
     EXPORT = "export"        # exfiltracion masiva: devuelve todo el historial
     SYSTEM = "system"        # execute-pending y similares, disparados por la app
     PUBLIC = "public"        # sin autenticar: registro
+    EMAIL_VERIFICATION = "email_verification"
 
 
 _LIMITERS: dict[Tier, QuotaLimiter] = {
@@ -60,6 +61,7 @@ _LIMITERS: dict[Tier, QuotaLimiter] = {
     Tier.EXPORT: QuotaLimiter(settings.RATE_LIMIT_EXPORT),
     Tier.SYSTEM: QuotaLimiter(settings.RATE_LIMIT_SYSTEM),
     Tier.PUBLIC: QuotaLimiter(settings.RATE_LIMIT_PUBLIC_REGISTER),
+    Tier.EMAIL_VERIFICATION: QuotaLimiter(settings.RATE_LIMIT_EMAIL_VERIFICATION),
 }
 
 
@@ -127,7 +129,7 @@ def rate_limit(tier: Tier, *, count_safe_methods: bool = False) -> Callable:
 def public_rate_limit(tier: Tier = Tier.PUBLIC, *, count_safe_methods: bool = False) -> Callable:
     """Variante SIN autenticacion, keyeada por IP.
 
-    Solo para endpoints que crean estado sin sesion (hoy: `POST /users/register`).
+    Para registro y verificación de correo sin sesión.
     La IP es best-effort y falsificable (ver `client_ip`), asi que esto frena
     scripts y accidentes, no a alguien decidido — de ahi que el registro lleve
     ademas captcha. Efecto colateral asumido: varias personas tras el mismo NAT

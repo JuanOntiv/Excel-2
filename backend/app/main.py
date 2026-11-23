@@ -77,9 +77,10 @@ if settings.IS_PRODUCTION and settings.ALLOWED_HOSTS:
 
 
 app.include_router(auth.router)
-# El router publico de /users (solo el registro) va ANTES del autenticado:
+# Los routers públicos de /users van ANTES del autenticado:
 # Starlette resuelve por orden de registro, no por especificidad (gotcha #12).
 app.include_router(users.public_router)
+app.include_router(users.email_verification_router)
 app.include_router(users.router)
 app.include_router(categories.router)
 app.include_router(wallets.router)

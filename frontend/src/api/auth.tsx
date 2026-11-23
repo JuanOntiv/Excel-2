@@ -1,6 +1,6 @@
 import { apiClient } from "./client";
 import { withCaptcha } from "./captcha";
-import type { TokenResponse } from "../types";
+import type { TokenResponse, User } from "../types";
 
 export async function loginRequest(
   mail: string,
@@ -32,20 +32,15 @@ export async function logoutRequest(refresh_token: string): Promise<void> {
   await apiClient.post("/auth/logout", { refresh_token });
 }
 
-export async function registerRequest(
-  name: string,
-  mail: string,
-  password: string,
-  captchaToken?: string | null,
-) {
-  // El registro es el único endpoint que crea filas sin sesión, así que el
-  // backend exige captcha SIEMPRE que esté configurado (a diferencia del
-  // login). Si no hay site key, withCaptcha no añade nada y el backend
-  // tampoco lo pide.
-  const { data } = await apiClient.post(
-    "/users/register",
-    { name, mail, password },
-    { headers: withCaptcha(captchaToken) },
-  );
+export async function registerRequest(mail: string, captchaToken?: string | null): Promise<void> {
+  await apiClient.post("/users/register", { mail }, { headers: withCaptcha(captchaToken) });
+}
+
+export async function resendVerification(mail: string, captchaToken?: string | null): Promise<void> {
+  await apiClient.post("/users/resend-verification", { mail }, { headers: withCaptcha(captchaToken) });
+}
+
+export async function confirmRegistration(token: string, name: string, password: string): Promise<User> {
+  const { data } = await apiClient.post<User>("/users/verify-email", { token, name, password });
   return data;
 }

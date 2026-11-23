@@ -17,18 +17,18 @@ STRONG = "Strong1!pass"
 
 
 @pytest.mark.parametrize("pw", WEAK_PASSWORDS)
-def test_register_rejects_weak_password(client, pw):
+def test_registration_rejects_weak_password(client, pw, registration_token):
     resp = client.post(
-        "/users/register",
-        json={"name": "X", "mail": "weak@test.com", "password": pw},
+        "/users/verify-email",
+        json={"name": "X", "token": registration_token("weak@test.com"), "password": pw},
     )
     assert resp.status_code == 400
 
 
-def test_register_accepts_strong_password(client):
+def test_registration_accepts_strong_password(client, registration_token):
     resp = client.post(
-        "/users/register",
-        json={"name": "X", "mail": "fuerte@test.com", "password": STRONG},
+        "/users/verify-email",
+        json={"name": "X", "token": registration_token("fuerte@test.com"), "password": STRONG},
     )
     assert resp.status_code == 201
 
@@ -81,12 +81,12 @@ def test_password_cannot_contain_name_or_mail():
     validate_password_strength("Manana#2026x", context=("Ana", "ana@test.com"))
 
 
-def test_register_rejects_password_over_bcrypt_limit(client):
+def test_registration_rejects_password_over_bcrypt_limit(client, registration_token):
     """bcrypt solo mira 72 bytes. hash_password lanzaba ValueError sin que
     nadie lo capturara, asi que una contrasena larga devolvia 500 en el
     registro publico. Ahora el limite lo valida la politica -> 400."""
     resp = client.post(
-        "/users/register",
-        json={"name": "X", "mail": "largo@test.com", "password": "A" * 100 + "a1!"},
+        "/users/verify-email",
+        json={"name": "X", "token": registration_token("largo@test.com"), "password": "A" * 100 + "a1!"},
     )
     assert resp.status_code == 400

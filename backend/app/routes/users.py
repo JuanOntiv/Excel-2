@@ -1,20 +1,27 @@
+import re
 from datetime import datetime
 from uuid import UUID
-from typing import List, Optional
+from typing import Annotated, List, Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
-from pydantic import BaseModel
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request, status
+from pydantic import BaseModel, StringConstraints, field_validator
 from sqlmodel import Session, select
 
 from app.db.db import get_session
-from app.models.users import User, UserCreate, UserUpdate, UserRead
+from app.models.users import User, UserUpdate, UserRead
 from app.models.logs import LogAction, LogLevel
 from app.utils.password import hash_password, verify_password, validate_password_strength
 from app.auth.dependencies import get_current_user
 from app.auth.dependencies_admin import get_current_admin
 from app.auth.jwt import revoke_all_user_tokens
 from app.utils.logs_decorator import log_action
-from app.services.wallets import create_default_wallet
+from app.services.email_delivery import email_delivery_configured
+from app.services.email_verification import (
+    InvalidVerificationToken,
+    confirm_registration,
+    prepare_registration,
+    request_verification,
+)
 from app.core.rate_limits import Tier, public_rate_limit, rate_limit
 from app.models.notifications import NotificationType
 from app.services.captcha import verify_captcha
@@ -25,15 +32,62 @@ from app.services.security_events import client_ip, record_security_event
 # (ver core/rate_limits.py), asi que declararla aqui no toca ninguna lectura.
 router = APIRouter(prefix="/users", tags=["Users"], dependencies=[Depends(rate_limit(Tier.WRITE))])
 
-# El registro NO puede colgar del router de arriba: `rate_limit` depende de
-# get_current_user, y esta es la unica ruta de /users sin sesion. Va en un
-# router aparte con la cuota por IP. main.py lo incluye ANTES que `router`
-# (gotcha #12: rutas estaticas por delante de las dinamicas).
+# Las rutas públicas usan cuota por IP y se incluyen antes del router autenticado.
 public_router = APIRouter(
     prefix="/users",
     tags=["Users"],
     dependencies=[Depends(public_rate_limit(Tier.PUBLIC))],
 )
+email_verification_router = APIRouter(
+    prefix="/users",
+    tags=["Users"],
+    dependencies=[Depends(public_rate_limit(Tier.EMAIL_VERIFICATION))],
+)
+
+_MAIL_PATTERN = re.compile(
+    r"[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+)*"
+    r"@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+"
+    r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?"
+)
+
+
+class RegistrationEmailRequest(BaseModel):
+    mail: Annotated[str, StringConstraints(strip_whitespace=True, max_length=150)]
+
+    @field_validator("mail")
+    @classmethod
+    def validate_mail(cls, mail: str) -> str:
+        if not _MAIL_PATTERN.fullmatch(mail) or len(mail.split("@", 1)[0]) > 64:
+            raise ValueError("Invalid email address")
+        return mail
+
+
+class ConfirmRegistrationRequest(BaseModel):
+    token: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$")]
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150)]
+    password: str
+
+
+def require_registration_captcha(
+    request: Request,
+    session: Session = Depends(get_session),
+    captcha_token: Optional[str] = Header(None, alias="X-Captcha-Token"),
+) -> None:
+    verify_captcha(
+        captcha_token,
+        client_ip(request),
+        fail_open=False,
+        session=session,
+        request=request,
+    )
+
+
+def require_email_delivery() -> None:
+    if not email_delivery_configured():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Verification email delivery is unavailable",
+        )
 
 
 class ChangePasswordRequest(BaseModel):
@@ -75,65 +129,42 @@ def _reset_password_detail(result, kwargs):
     return f'Contraseña de "{user.name}"' if user else None
 
 
-@public_router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
-@log_action(action=LogAction.CREATE, table="users")
+@public_router.post(
+    "/register",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(require_registration_captcha), Depends(require_email_delivery)],
+)
 def register_user(
-    request: Request,
-    user_data: UserCreate,
+    body: RegistrationEmailRequest,
+    background_tasks: BackgroundTasks,
     session: Session = Depends(get_session),
-    captcha_token: Optional[str] = Header(None, alias="X-Captcha-Token"),
 ):
-    """Alta de cuenta. Es el UNICO endpoint que crea filas sin autenticacion,
-    asi que lleva las tres capas: cuota por IP (router publico), captcha
-    siempre que este configurado, y la politica de contrasena.
+    """Solicita un enlace para completar el alta."""
+    prepare_registration(body.mail, session)
+    background_tasks.add_task(request_verification, body.mail)
+    return {"message": "If eligible, a verification email will be sent."}
 
-    **Cabecera `X-Captcha-Token`**: token de Cloudflare Turnstile. Va en
-    cabecera, no en el cuerpo, para no meter un campo de transporte en
-    `UserCreate`, que ademas se usa para validacion y respuesta. Si
-    CAPTCHA_ENABLED esta apagado (dev, CI) la cabecera se ignora.
 
-    Se sabe que el 400 "Email already registered" permite enumerar cuentas.
-    Ocultarlo exigiria un flujo de confirmacion por correo que esta app no
-    tiene (no hay envio de email). Riesgo aceptado y documentado.
-    """
-    # fail_open=False, al reves que en el login: si Cloudflare no responde, no
-    # se crean cuentas. Nadie se queda sin acceso a lo suyo por esperar diez
-    # minutos para registrarse, y abrirlo seria justo lo que espera un bot.
-    verify_captcha(
-        captcha_token,
-        client_ip(request),
-        fail_open=False,
-        session=session,
-        request=request,
-    )
+@email_verification_router.post(
+    "/resend-verification",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(require_registration_captcha), Depends(require_email_delivery)],
+)
+def resend_verification(body: RegistrationEmailRequest, background_tasks: BackgroundTasks):
+    background_tasks.add_task(request_verification, body.mail)
+    return {"message": "If eligible, a verification email will be sent."}
 
-    existing_user = session.exec(select(User).where(User.mail == user_data.mail)).first()
-    if existing_user:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Email already registered",
-        )
 
+@email_verification_router.post(
+    "/verify-email", response_model=UserRead, status_code=status.HTTP_201_CREATED,
+)
+def verify_email(body: ConfirmRegistrationRequest, session: Session = Depends(get_session)):
     try:
-        # El contexto evita contrasenas construidas con los datos que el propio
-        # formulario acaba de pedir ("Juan1234!" para juan@...).
-        validate_password_strength(user_data.password, context=(user_data.name, user_data.mail))
+        return confirm_registration(body.token, body.name, body.password, session)
+    except InvalidVerificationToken:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired verification link")
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-
-    db_user = User(
-        name=user_data.name,
-        mail=user_data.mail,
-        password=hash_password(user_data.password),
-    )
-    session.add(db_user)
-    session.commit()
-    session.refresh(db_user)
-
-    # Toda cuenta arranca con una wallet default ("todos los movimientos").
-    create_default_wallet(db_user.id, session)
-
-    return db_user
 
 
 @router.get("/me", response_model=UserRead)

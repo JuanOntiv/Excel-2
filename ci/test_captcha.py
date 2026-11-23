@@ -31,14 +31,14 @@ def captcha_on(monkeypatch):
 def _register(client, headers=None, mail="nuevo@test.com"):
     return client.post(
         "/users/register",
-        json={"name": "Nuevo", "mail": mail, "password": "Fuerte#2026x"},
+        json={"mail": mail},
         headers=headers or {},
     )
 
 
-def test_disabled_captcha_lets_registration_through(client):
+def test_disabled_captcha_lets_registration_through(client, verification_outbox):
     """Por defecto (dev, CI) el captcha esta apagado y la cabecera sobra."""
-    assert _register(client).status_code == 201
+    assert _register(client).status_code == 202
 
 
 def test_register_without_token_is_400(client, captcha_on):
@@ -53,9 +53,9 @@ def test_register_with_rejected_token_is_403(client, captcha_on):
     assert resp.status_code == 403
 
 
-def test_register_with_valid_token_is_201(client, captcha_on):
+def test_register_with_valid_token_is_202(client, captcha_on, verification_outbox):
     resp = _register(client, headers={"X-Captcha-Token": "bueno"})
-    assert resp.status_code == 201
+    assert resp.status_code == 202
 
 
 def test_register_fails_closed_when_provider_is_down(client, captcha_on):
@@ -65,6 +65,15 @@ def test_register_fails_closed_when_provider_is_down(client, captcha_on):
     captcha_on(raises=CaptchaUnavailable("timeout"))
     resp = _register(client, headers={"X-Captcha-Token": "loquesea"})
     assert resp.status_code == 503
+
+
+def test_resend_uses_fail_closed_captcha(client, captcha_on):
+    body = {"mail": "nuevo@test.com"}
+    assert client.post("/users/resend-verification", json=body).status_code == 400
+    captcha_on(raises=CaptchaUnavailable("timeout"))
+    assert client.post(
+        "/users/resend-verification", json=body, headers={"X-Captcha-Token": "token"},
+    ).status_code == 503
 
 
 # ---------- Login: captcha escalado ----------

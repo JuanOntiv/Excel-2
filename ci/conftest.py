@@ -10,6 +10,9 @@ del workflow (.github/workflows/ci.yml).
 """
 import os
 import sys
+from email import policy
+from email.parser import BytesParser
+from urllib.parse import parse_qs, urlsplit
 
 # 1) El backend debe ser importable como paquete `app` sin instalar nada:
 #    agregamos backend/ al path ANTES de importar cualquier modulo de la app.
@@ -46,6 +49,7 @@ from app.main import app  # noqa: E402
 from app.models import User  # noqa: E402
 from app.utils.password import hash_password  # noqa: E402
 from app.routes.auth import login_rate_limiter  # noqa: E402
+from app.core.config import settings  # noqa: E402
 from app.core import rate_limits  # noqa: E402
 from app.utils.quota import Quota, QuotaLimiter  # noqa: E402
 
@@ -177,3 +181,35 @@ def admin(make_user):
 @pytest.fixture
 def admin_headers(admin, login):
     return login(admin["mail"], admin["password"])
+
+
+
+@pytest.fixture
+def verification_outbox(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "EMAIL_TEST_OUTBOX", str(tmp_path))
+    monkeypatch.setattr(settings, "EMAIL_VERIFICATION_FRONTEND_ORIGIN", "https://finanzas.test")
+
+    def _messages():
+        messages = []
+        for path in sorted(tmp_path.glob("*.eml"), key=lambda path: path.stat().st_mtime_ns):
+            message = BytesParser(policy=policy.default).parsebytes(path.read_bytes())
+            link = next(line for line in message.get_content().splitlines() if line.startswith("https://"))
+            url = urlsplit(link)
+            assert url.netloc == "finanzas.test"
+            assert url.path == "/verify-email"
+            assert not url.query
+            messages.append((str(message["To"]), parse_qs(url.fragment)["token"][0]))
+        return messages
+
+    return _messages
+
+
+@pytest.fixture
+def registration_token(client, verification_outbox):
+    def _request(mail="nuevo@test.com"):
+        assert client.post("/users/register", json={"mail": mail}).status_code == 202
+        recipient, token = verification_outbox()[-1]
+        assert recipient == mail
+        return token
+
+    return _request

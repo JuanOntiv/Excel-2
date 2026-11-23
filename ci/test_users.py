@@ -2,33 +2,6 @@
 contrasena y desactivacion de la propia cuenta."""
 
 
-def test_register_creates_user_and_default_wallet(client, login):
-    resp = client.post(
-        "/users/register",
-        json={"name": "Nuevo", "mail": "nuevo@test.com", "password": "Secret123!"},
-    )
-    assert resp.status_code == 201
-    body = resp.json()
-    assert body["mail"] == "nuevo@test.com"
-    assert body["is_admin"] is False
-    assert body["is_active"] is True
-
-    # El registro crea una wallet default; deberia poder loguear y listarla.
-    headers = login("nuevo@test.com", "Secret123!")
-    wallets = client.get("/wallets/", headers=headers)
-    assert wallets.status_code == 200
-    assert len(wallets.json()) >= 1
-
-
-def test_register_duplicate_mail_400(client, make_user):
-    make_user(mail="dup@test.com", password="Secret123")
-    resp = client.post(
-        "/users/register",
-        json={"name": "Otro", "mail": "dup@test.com", "password": "Secret123"},
-    )
-    assert resp.status_code == 400
-
-
 def test_update_profile(client, make_user, login):
     make_user(mail="a@test.com", password="Secret123", name="Ana")
     headers = login("a@test.com", "Secret123")

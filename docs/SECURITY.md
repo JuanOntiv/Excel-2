@@ -9,7 +9,7 @@ pendiente de hacer a mano (variables de entorno y verificación en producción).
 |---|---|---|
 | Backoff progresivo por cuenta | `app/utils/rate_limit.py` (ya existía) | Fuerza bruta sobre `/auth/login` |
 | Cuotas por ventana deslizante | `app/utils/quota.py` + `app/core/rate_limits.py` | Automatización de escrituras, export, acciones sensibles y registro |
-| Captcha (Turnstile) | `app/services/captcha.py` | Bots en endpoints **sin autenticar**: registro siempre, login tras N fallos |
+| Captcha (Turnstile) | `app/services/captcha.py` | Bots en endpoints **sin autenticar**: registro y reenvío, login tras N fallos |
 | Step-up de contraseña | `routes/users.py` | Sesión secuestrada: baja de cuenta y reset de admin |
 | Eventos `LogLevel.SECURITY` | `app/services/security_events.py` | Auditoría con IP y user-agent |
 | Cabeceras + límite de payload | `app/middleware/security_headers.py` | Sniffing, framing, cache, cuerpos absurdos |
@@ -33,7 +33,8 @@ router sin tocar las lecturas — crítico, porque `transactionsStore` y
 | `SENSITIVE` | 5/300 s | cambio de contraseña, baja de cuenta y las 4 rutas de admin |
 | `EXPORT` | 5/600 s | `GET /transactions/export` (único GET que consume) |
 | `SYSTEM` | 20/60 s | `POST /recurring-transactions/execute-pending` |
-| `PUBLIC` | 3/3600 s | `POST /users/register`, keyeado por **IP** |
+| `PUBLIC` | 3/3600 s | `POST /users/register`, por **IP** |
+| `EMAIL_VERIFICATION` | 10/600 s | Confirmación y reenvío de correo, por **IP** |
 
 Cuando coexisten tier de router y de endpoint se consumen **dos** buckets
 independientes: manda el más estricto. Es intencional.
@@ -61,7 +62,7 @@ Turnstile con la cuota por IP.
 
 ## Decisiones tomadas
 
-1. **Fail-open en login, fail-closed en registro** cuando Cloudflare no
+1. **Fail-open en login, fail-closed en registro y reenvío** cuando Cloudflare no
    responde. Nadie puede quedarse fuera de su propio dinero por la caída de un
    tercero; nadie se muere por no poder registrarse diez minutos.
 2. **`captcha_required` viaja en el cuerpo del 401 del login**, no en un
@@ -78,11 +79,22 @@ Turnstile con la cuota por IP.
 6. **Toasts con duración variable**; los de rate limit duran 8 s (un "espera 15
    minutos" que se va en 4 s no lo lee nadie).
 
+## Verificación de correo en el registro
+
+Registro y reenvío devuelven la misma aceptación para solicitudes válidas
+aunque la dirección ya esté registrada o el reenvío no corresponda. El envío
+se intenta después de responder. El token aleatorio vence a los 30 minutos,
+se guarda como hash y se consume con la creación de la cuenta. La página
+recibe el token en el fragmento y lo envía por POST cuando la persona elige sus
+datos de acceso. Las cuentas anteriores conservan su acceso. Las cuentas
+desactivadas siguen sujetas al estado `is_active`.
+
+El transporte de archivos se usa en desarrollo y CI. La entrega real requiere
+un proveedor aprobado. La verificación cubre el alta pública. Los cambios de
+perfil y la recuperación por administrador conservan sus contratos.
+
 ## Riesgos conocidos y aceptados
 
-- **`POST /users/register` sigue devolviendo `400 "Email already registered"`**,
-  que permite enumerar cuentas. Ocultarlo exigiría un flujo de confirmación por
-  correo que esta app no tiene (no hay envío de email).
 - **Los tokens siguen en `localStorage`**, expuestos a XSS. El arreglo correcto
   (cookies `httpOnly` + `SameSite` + CSRF) reescribe todo el flujo de auth de
   front y back y no cabía en este lote. La mitigación real de esta tanda es la
@@ -117,6 +129,7 @@ RATE_LIMIT_SENSITIVE=5/300
 RATE_LIMIT_EXPORT=5/600
 RATE_LIMIT_SYSTEM=20/60
 RATE_LIMIT_PUBLIC_REGISTER=3/3600
+RATE_LIMIT_EMAIL_VERIFICATION=10/600
 MAX_REQUEST_BYTES=262144
 
 # Captcha (apagado por defecto). Con CAPTCHA_ENABLED=true y sin secret,
@@ -143,11 +156,12 @@ En Vercel: `VITE_TURNSTILE_SITE_KEY` con la site key pública (ver
 
 ### 3. Migraciones
 
-La cadena local añade tres migraciones, en este orden:
+Las migraciones recientes, en orden, son:
 
 - `b7f1c9d2a4e0` — `logs.ip` / `logs.user_agent`.
 - `c3e8a5b71d94` — valores nuevos del ENUM `notificationtype`.
 - `d5a7e2f9b103` — retirada de `users.avatar_key`.
+- `67a9df5306ba` — solicitudes de verificación de correo pendientes.
 
 La segunda merece atención: `ALTER TYPE ... ADD VALUE` no tiene inversa, así
 que el `downgrade()` recrea el tipo desde cero (renombrar → crear el viejo →
