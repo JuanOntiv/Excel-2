@@ -57,6 +57,16 @@ jobs:
       - name: Run pytest
         run: pytest ci -v
 
+      # Auditoria de dependencias. Arranca con continue-on-error: el objetivo
+      # de esta primera version es tener visibilidad, no bloquear merges por un
+      # CVE de una transitiva que igual no aplica. Cuando el ruido este bajo
+      # control, quitar el flag para que falle de verdad.
+      - name: Audit Python dependencies (pip-audit)
+        continue-on-error: true
+        run: |
+          pip install pip-audit
+          pip-audit -r backend/requirements.txt
+
   migrations:
     name: Alembic migrations
     runs-on: ubuntu-latest
@@ -132,3 +142,10 @@ jobs:
       - name: Build
         working-directory: frontend
         run: npm run build
+
+      # Mismo criterio que pip-audit: informativo por ahora. --omit=dev porque
+      # lo que se despliega es el bundle, no las herramientas de build.
+      - name: Audit npm dependencies
+        working-directory: frontend
+        continue-on-error: true
+        run: npm audit --omit=dev
