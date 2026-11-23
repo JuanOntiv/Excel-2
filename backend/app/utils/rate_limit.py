@@ -129,6 +129,25 @@ class RateLimiter:
                 state.blocked_until = now + self._penalty_for(state.strikes)
                 state.failures = 0
 
+    def failure_count(self, key: str) -> int:
+        """Cuantos fallos acumula la clave, contando los ya "consumidos" por
+        bloqueos anteriores.
+
+        Hace falta porque el estado interno pone `failures = 0` justo al
+        aplicar un bloqueo: mirar solo `failures` diria 0 para la clave con mas
+        intentos fallidos de todas. Cada strike vale `max_attempts` fallos, que
+        es exactamente lo que costo provocarlo.
+
+        Se usa para decidir si el login exige captcha (ver routes/auth.py); no
+        interviene en el bloqueo.
+        """
+        now = self._time()
+        with self._lock:
+            state = self._get_live_state(key, now)
+            if state is None:
+                return 0
+            return state.strikes * self.max_attempts + state.failures
+
     def reset(self, key: str) -> None:
         """Limpia el historial de una clave (ej. tras un login exitoso)."""
         with self._lock:

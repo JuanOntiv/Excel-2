@@ -1,4 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from typing import Optional
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlmodel import Session, select
 from pydantic import BaseModel
@@ -18,6 +21,7 @@ from app.auth.jwt import (
 from app.auth.dependencies import get_current_user
 from app.utils.logs_decorator import log_action
 from app.models.logs import LogAction, LogLevel
+from app.services.captcha import captcha_active, verify_captcha
 from app.services.security_events import client_ip, record_security_event
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
@@ -44,6 +48,20 @@ def _login_key(username: str) -> str:
     return f"user:{username.strip().lower()}"
 
 
+def _login_needs_captcha(limiter_key: str) -> bool:
+    """El captcha en el login es ESCALADO, no permanente: solo aparece tras
+    CAPTCHA_LOGIN_FAILURE_THRESHOLD fallos sobre esa cuenta.
+
+    El backoff por cuenta ya cubre la fuerza bruta clasica. Lo que no cubre es
+    el credential stuffing distribuido (muchas cuentas, dos o tres intentos en
+    cada una), que nunca llega a disparar un bloqueo; ahi entra el captcha. Y
+    quien se equivoca una vez al teclear no tiene que resolver nada.
+    """
+    if not captcha_active():
+        return False
+    return login_rate_limiter.failure_count(limiter_key) >= settings.CAPTCHA_LOGIN_FAILURE_THRESHOLD
+
+
 class TokenResponse(BaseModel):
     access_token: str
     refresh_token: str
@@ -63,6 +81,7 @@ def login(
     request: Request,
     form_data: OAuth2PasswordRequestForm = Depends(),
     session: Session = Depends(get_session),
+    captcha_token: Optional[str] = Header(None, alias="X-Captcha-Token"),
 ):
     """
     Login con username (mail) y password. Usa el formulario estandar de
@@ -72,6 +91,14 @@ def login(
     Protegido con rate limiting POR CUENTA: tras varios fallos seguidos sobre
     el mismo correo se bloquean nuevos intentos con 429, con espera progresiva
     (ver `app/utils/rate_limit.py`). Otras cuentas no se ven afectadas.
+
+    **Cabecera opcional `X-Captcha-Token`**: token de Cloudflare Turnstile. Va
+    en cabecera y no en el cuerpo porque el cuerpo es un OAuth2PasswordRequestForm
+    y anadirle un campo obligaria a una dependencia de formulario a medida (y a
+    romper el boton Authorize de Swagger). Solo se exige tras
+    CAPTCHA_LOGIN_FAILURE_THRESHOLD fallos sobre esa cuenta; cuando toca, la
+    respuesta 401 anterior trae `captcha_required: true` para que el frontend
+    sepa montar el widget.
     """
     limiter_key = _login_key(form_data.username)
 
@@ -90,6 +117,19 @@ def login(
             headers={"Retry-After": str(int(retry_after) + 1)},
         )
 
+    if _login_needs_captcha(limiter_key):
+        # fail_open=True: si Cloudflare no responde, se deja pasar. Dejar a la
+        # gente fuera de su propio dinero por la caida de un tercero es peor
+        # que el riesgo que cubre el captcha, que ademas aqui es una segunda
+        # capa sobre un backoff que sigue activo.
+        verify_captcha(
+            captcha_token,
+            client_ip(request),
+            fail_open=True,
+            session=session,
+            request=request,
+        )
+
     user = session.exec(select(User).where(User.mail == form_data.username)).first()
 
     if not user or not user.is_active or not verify_password(form_data.password, user.password):
@@ -104,9 +144,22 @@ def login(
             user_id=user.id if user else None,
             request=request,
         )
-        raise HTTPException(
+        # Se devuelve una JSONResponse en vez de un raise para poder anadir
+        # `captcha_required` en la RAIZ del cuerpo: con HTTPException el detalle
+        # queda anidado bajo "detail" y el frontend tendria que adivinar la
+        # forma. Se prefirio esto a un endpoint /auth/login-challenge nuevo,
+        # que ademas tendria que responder identico para correos inexistentes
+        # para no filtrar que cuentas existen.
+        #
+        # El commit del evento va ANTES del return por el mismo motivo por el
+        # que iria antes de un raise: cualquier rollback posterior se llevaria
+        # el log por delante.
+        return JSONResponse(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email or password",
+            content={
+                "detail": "Incorrect email or password",
+                "captcha_required": _login_needs_captcha(limiter_key),
+            },
         )
 
     # Login correcto: limpia el historial de fallos de esa cuenta.

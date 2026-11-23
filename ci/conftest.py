@@ -25,12 +25,13 @@ os.environ.setdefault(
 os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-not-for-prod")
 os.environ.setdefault("ACCESS_TOKEN_EXPIRE_MINUTES", "15")
 os.environ.setdefault("REFRESH_TOKEN_EXPIRE_DAYS", "30")
-# Las cuotas se apagan por defecto: la mayoria de los tests hacen
+# Las cuotas y el captcha se apagan por defecto: la mayoria de los tests hacen
 # rafagas de peticiones que no tienen nada que ver con lo que prueban. Los
 # tests que SI los prueban los encienden con el fixture `rate_limits_on` /
 # monkeypatch. Tiene que quedar fijado ANTES de importar la app: app.core.config
 # lee el entorno al importar y cachea el resultado con lru_cache.
 os.environ.setdefault("RATE_LIMIT_ENABLED", "false")
+os.environ.setdefault("CAPTCHA_ENABLED", "false")
 
 import pytest
 from fastapi.testclient import TestClient

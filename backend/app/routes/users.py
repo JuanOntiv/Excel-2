@@ -1,8 +1,8 @@
 from datetime import datetime
 from uuid import UUID
-from typing import List
+from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
@@ -17,8 +17,9 @@ from app.utils.logs_decorator import log_action
 from app.services.wallets import create_default_wallet
 from app.core.rate_limits import Tier, public_rate_limit, rate_limit
 from app.models.notifications import NotificationType
+from app.services.captcha import verify_captcha
 from app.services.notifications import create_notification
-from app.services.security_events import record_security_event
+from app.services.security_events import client_ip, record_security_event
 
 # Cuota de escritura para TODO el router. La dependencia ignora GET/HEAD/OPTIONS
 # (ver core/rate_limits.py), asi que declararla aqui no toca ninguna lectura.
@@ -62,9 +63,35 @@ def _reset_password_detail(result, kwargs):
 @public_router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
 @log_action(action=LogAction.CREATE, table="users")
 def register_user(
+    request: Request,
     user_data: UserCreate,
     session: Session = Depends(get_session),
+    captcha_token: Optional[str] = Header(None, alias="X-Captcha-Token"),
 ):
+    """Alta de cuenta. Es el UNICO endpoint que crea filas sin autenticacion,
+    asi que lleva las tres capas: cuota por IP (router publico), captcha
+    siempre que este configurado, y la politica de contrasena.
+
+    **Cabecera `X-Captcha-Token`**: token de Cloudflare Turnstile. Va en
+    cabecera, no en el cuerpo, para no meter un campo de transporte en
+    `UserCreate`, que ademas se usa para validacion y respuesta. Si
+    CAPTCHA_ENABLED esta apagado (dev, CI) la cabecera se ignora.
+
+    Se sabe que el 400 "Email already registered" permite enumerar cuentas.
+    Ocultarlo exigiria un flujo de confirmacion por correo que esta app no
+    tiene (no hay envio de email). Riesgo aceptado y documentado.
+    """
+    # fail_open=False, al reves que en el login: si Cloudflare no responde, no
+    # se crean cuentas. Nadie se queda sin acceso a lo suyo por esperar diez
+    # minutos para registrarse, y abrirlo seria justo lo que espera un bot.
+    verify_captcha(
+        captcha_token,
+        client_ip(request),
+        fail_open=False,
+        session=session,
+        request=request,
+    )
+
     existing_user = session.exec(select(User).where(User.mail == user_data.mail)).first()
     if existing_user:
         raise HTTPException(

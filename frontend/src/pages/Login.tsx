@@ -6,7 +6,8 @@ import { Moon, Sun } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import { Logo, Wordmark } from "../components/brand/Logo";
-
+import { CaptchaWidget } from "../components/CaptchaWidget";
+import { captchaConfigured } from "../api/captcha";
 import { isRateLimited, rateLimitMessageFrom } from "../api/notify";
 
 export default function Login() {
@@ -33,6 +34,15 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // El captcha en el login es escalado: no se monta de entrada, solo cuando el
+  // backend contesta un 401 con `captcha_required: true` (tras varios fallos
+  // sobre esa cuenta). Quien se equivoca una vez no ve nada.
+  const [captchaRequired, setCaptchaRequired] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaResetSignal, setCaptchaResetSignal] = useState(0);
+
+  const showCaptcha = captchaRequired && captchaConfigured;
+  const captchaMissing = showCaptcha && !captchaToken;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -40,7 +50,7 @@ export default function Login() {
     setIsSubmitting(true);
 
     try {
-      await login(mail, password);
+      await login(mail, password, captchaToken);
       navigate("/dashboard");
     } catch (err: any) {
       if (isRateLimited(err)) {
@@ -48,9 +58,19 @@ export default function Login() {
         // así que el tiempo se toma siempre de Retry-After, no se asume fijo.
         // Los helpers de api/notify.ts son los mismos que usa el interceptor.
         setError(rateLimitMessageFrom(err, "Demasiados intentos fallidos para esta cuenta"));
+      } else if (err?.response?.status === 403) {
+        setError("No se pudo verificar que eres una persona. Reintenta la verificación.");
       } else {
         setError("Correo o contraseña incorrectos.");
       }
+      // El backend adjunta captcha_required al cuerpo del 401 en vez de
+      // exponer un endpoint aparte: menos superficie, y un endpoint tendría
+      // que responder igual para correos inexistentes para no filtrar cuáles
+      // están registrados.
+      if (err?.response?.data?.captcha_required) setCaptchaRequired(true);
+      // Token de un solo uso: gastado el intento, hay que pedir otro.
+      setCaptchaToken(null);
+      setCaptchaResetSignal((n) => n + 1);
     } finally {
       setIsSubmitting(false);
     }
@@ -114,11 +134,15 @@ export default function Login() {
               />
             </div>
 
+            {showCaptcha && (
+              <CaptchaWidget action="login" onToken={setCaptchaToken} resetSignal={captchaResetSignal} />
+            )}
+
             {error && <p className="text-sm text-negative">{error}</p>}
 
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || captchaMissing}
               className="mt-2 px-4 py-2 rounded-lg bg-accent text-white font-medium hover:opacity-90 transition disabled:opacity-50"
             >
               {isSubmitting ? "Ingresando..." : "Iniciar sesión"}

@@ -7,7 +7,8 @@ import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import { validatePasswordStrength, getPasswordChecks } from "../utils/password";
 import { Logo, Wordmark } from "../components/brand/Logo";
-
+import { CaptchaWidget } from "../components/CaptchaWidget";
+import { captchaConfigured } from "../api/captcha";
 import { isRateLimited, rateLimitMessageFrom } from "../api/notify";
 
 export default function Register() {
@@ -21,8 +22,15 @@ export default function Register() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Token de Turnstile. Si no hay site key configurada, el widget no se monta
+  // y esto se queda en null; el backend tampoco exige captcha en ese caso.
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  // Los tokens son de un solo uso: tras un submit fallido hay que resetear el
+  // widget o el siguiente intento se rechaza por duplicado.
+  const [captchaResetSignal, setCaptchaResetSignal] = useState(0);
 
   const passwordChecks = getPasswordChecks(password);
+  const captchaMissing = captchaConfigured && !captchaToken;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -39,23 +47,44 @@ export default function Register() {
       return;
     }
 
+    if (captchaMissing) {
+      setError("Completa la verificación de seguridad para continuar.");
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
-      await registerRequest(name, mail, password);
+      await registerRequest(name, mail, password, captchaToken);
       // Registrado con éxito -> lo logeamos directo para no pedirle el formulario dos veces
       await login(mail, password);
       navigate("/dashboard");
     } catch (err: any) {
+      const status = err?.response?.status;
+      const detail = err?.response?.data?.detail;
       if (isRateLimited(err)) {
         // El registro está limitado por IP (3/hora por defecto). Sin este caso
         // el usuario veía "no se pudo crear la cuenta" y volvía a intentarlo.
         setError(rateLimitMessageFrom(err, "Demasiados registros desde esta conexión"));
-      } else if (err?.response?.status === 400) {
-        setError("Ese correo ya está registrado.");
+      } else if (status === 403 || status === 503) {
+        setError("No se pudo verificar que eres una persona. Reintenta la verificación.");
+      } else if (status === 400) {
+        // El backend rechaza también contraseñas demasiado comunes o que
+        // contienen el nombre/correo, y manda el motivo en `detail`. Antes todo
+        // 400 se traducía a "ese correo ya está registrado", que en esos casos
+        // era sencillamente falso.
+        setError(
+          detail === "Email already registered"
+            ? "Ese correo ya está registrado."
+            : (detail ?? "No se pudo crear la cuenta. Intenta de nuevo.")
+        );
       } else {
         setError("No se pudo crear la cuenta. Intenta de nuevo.");
       }
+      // Un token gastado no vale para el reintento, haya fallado por lo que
+      // haya fallado.
+      setCaptchaToken(null);
+      setCaptchaResetSignal((n) => n + 1);
     } finally {
       setIsSubmitting(false);
     }
@@ -159,11 +188,13 @@ export default function Register() {
               )}
             </div>
 
+            <CaptchaWidget action="register" onToken={setCaptchaToken} resetSignal={captchaResetSignal} />
+
             {error && <p className="text-sm text-negative">{error}</p>}
 
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || captchaMissing}
               className="mt-2 px-4 py-2 rounded-lg bg-accent text-white font-medium hover:opacity-90 transition disabled:opacity-50"
             >
               {isSubmitting ? "Creando cuenta..." : "Crear cuenta"}

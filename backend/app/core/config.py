@@ -115,6 +115,19 @@ class Settings:
     RATE_LIMIT_PUBLIC_REGISTER: Quota = _parse_quota(os.getenv("RATE_LIMIT_PUBLIC_REGISTER"), "3/3600")
 
 
+    # --- Captcha (Cloudflare Turnstile) ---
+    # Apagado por defecto para que dev, CI y cualquier arranque sin configurar
+    # funcionen igual que antes. En produccion, encenderlo sin secret es un
+    # error de configuracion y get_settings() lo rechaza.
+    CAPTCHA_ENABLED: bool = _env_flag("CAPTCHA_ENABLED", False)
+    TURNSTILE_SECRET_KEY: str = os.getenv("TURNSTILE_SECRET_KEY", "")
+    # Cuantos fallos sobre una cuenta hacen falta para exigir captcha en el
+    # login. El backoff por cuenta ya frena la fuerza bruta clasica; el captcha
+    # cubre el credential stuffing distribuido (muchas cuentas, pocos intentos
+    # en cada una) sin castigar a quien se equivoca una vez.
+    CAPTCHA_LOGIN_FAILURE_THRESHOLD: int = int(os.getenv("CAPTCHA_LOGIN_FAILURE_THRESHOLD", "2"))
+
+
 @lru_cache
 def get_settings() -> Settings:
     settings = Settings()
@@ -127,6 +140,17 @@ def get_settings() -> Settings:
             "los access tokens. Genera una con `openssl rand -hex 32` y cargala "
             "como variable de entorno (en local va en el .env; en Render, en la "
             "seccion Environment del servicio)."
+        )
+
+    # Mismo criterio que con JWT_SECRET_KEY: si el captcha esta encendido sin
+    # secret, verify_captcha seria un no-op silencioso y el registro quedaria
+    # abierto creyendo que esta protegido. Mejor no arrancar.
+    if settings.IS_PRODUCTION and settings.CAPTCHA_ENABLED and not settings.TURNSTILE_SECRET_KEY.strip():
+        raise RuntimeError(
+            "CAPTCHA_ENABLED esta activo pero falta TURNSTILE_SECRET_KEY. Sin la "
+            "clave secreta no se puede verificar ningun token de Turnstile, asi "
+            "que el captcha no protegeria nada. Cargala como variable de entorno "
+            "(en Render, seccion Environment del servicio) o apaga CAPTCHA_ENABLED."
         )
 
     return settings

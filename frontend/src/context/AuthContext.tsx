@@ -13,7 +13,7 @@ import type { User } from "../types";
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
-  login: (mail: string, password: string) => Promise<void>;
+  login: (mail: string, password: string, captchaToken?: string | null) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -67,8 +67,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  async function login(mail: string, password: string) {
-    const tokens = await loginRequest(mail, password);
+  async function login(mail: string, password: string, captchaToken?: string | null) {
+    // captchaToken solo viaja cuando el backend lo ha pedido (respuesta 401 con
+    // captcha_required); en el caso normal es undefined y no se manda nada.
+    const tokens = await loginRequest(mail, password, captchaToken);
     localStorage.setItem("access_token", tokens.access_token);
     localStorage.setItem("refresh_token", tokens.refresh_token);
     // Reactiva el interceptor si una sesion previa habia expirado sin recargar.
