@@ -1,7 +1,12 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
 from app.core.config import settings
 from app.db.db import init_db
+from app.middleware.security_headers import SecurityHeadersMiddleware
 from app.routes import (
     auth,
     users,
@@ -24,13 +29,34 @@ from app.routes import (
 # despliegue publico no hay motivo para regalar ese reconocimiento.
 _DOCS_ENABLED = not settings.IS_PRODUCTION
 
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # Sustituye a @app.on_event("startup"), que esta deprecado en FastAPI.
+    # En produccion el esquema lo gobierna Alembic; create_all solo cubre el
+    # arranque en local. Ver RUN_CREATE_ALL_ON_STARTUP en core/config.py: sigue
+    # activo por defecto, porque apagarlo donde el deploy no corre
+    # `alembic upgrade head` dejaria la BD sin tablas.
+    if settings.RUN_CREATE_ALL_ON_STARTUP:
+        init_db()
+    yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="Finanzas API",
     version="1.0.0",
     docs_url="/docs" if _DOCS_ENABLED else None,
     redoc_url="/redoc" if _DOCS_ENABLED else None,
     openapi_url="/openapi.json" if _DOCS_ENABLED else None,
 )
+
+# ORDEN IMPORTANTE. add_middleware apila hacia fuera: el ULTIMO registrado es
+# el primero en ver la peticion. Queda, de fuera hacia dentro:
+#   TrustedHost -> CORS -> SecurityHeaders -> rutas
+# CORS tiene que envolver a SecurityHeaders para que el 413 que este devuelve
+# llegue al navegador con las cabeceras de CORS; si no, el frontend ve un error
+# de red opaco en vez del 413.
+app.add_middleware(SecurityHeadersMiddleware)
 
 app.add_middleware(
     CORSMiddleware,
@@ -43,14 +69,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-@app.on_event("startup")
-def on_startup():
-    # En produccion el esquema lo gobierna Alembic; create_all solo cubre el
-    # arranque en local. Ver RUN_CREATE_ALL_ON_STARTUP en core/config.py: sigue
-    # activo por defecto, porque apagarlo donde el deploy no corre
-    # `alembic upgrade head` dejaria la BD sin tablas.
-    if settings.RUN_CREATE_ALL_ON_STARTUP:
-        init_db()
+# Solo si estamos en produccion Y hay una lista explicita. Registrarlo con una
+# lista incompleta romperia el health check interno de Render, que no llega con
+# el dominio publico; por eso no hay default.
+if settings.IS_PRODUCTION and settings.ALLOWED_HOSTS:
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.ALLOWED_HOSTS)
 
 
 app.include_router(auth.router)

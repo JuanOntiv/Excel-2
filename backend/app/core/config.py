@@ -128,6 +128,20 @@ class Settings:
     CAPTCHA_LOGIN_FAILURE_THRESHOLD: int = int(os.getenv("CAPTCHA_LOGIN_FAILURE_THRESHOLD", "2"))
 
 
+    # --- Limite de tamano del cuerpo de la peticion ---
+    # Todos los bodies de esta API son objetos pequenos; no hay subida de
+    # ficheros. 256 KiB sobra y corta el envio de payloads absurdos.
+    MAX_REQUEST_BYTES: int = int(os.getenv("MAX_REQUEST_BYTES", str(256 * 1024)))
+
+    # --- Hosts permitidos (TrustedHostMiddleware) ---
+    # Solo se aplica en produccion Y si la variable trae algo: dejarlo activo
+    # con una lista incompleta romperia el health check de Render, que llega
+    # con el host interno del servicio.
+    ALLOWED_HOSTS: list[str] = [
+        h.strip() for h in os.getenv("ALLOWED_HOSTS", "").split(",") if h.strip()
+    ]
+
+
 @lru_cache
 def get_settings() -> Settings:
     settings = Settings()
