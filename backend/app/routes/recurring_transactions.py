@@ -1,4 +1,4 @@
-from datetime import datetime, date, timedelta
+from datetime import datetime, date
 from uuid import UUID
 from typing import List, Optional
 
@@ -11,17 +11,15 @@ from app.models.recurring_transactions import (
     RecurringTransactionCreate,
     RecurringTransactionUpdate,
     RecurringTransactionRead,
-    RecurringTransactionFrequency,
     RecurringTransactionStatus,
 )
-from app.models.transactions import Transaction
 from app.models.users import User
 from app.models.categories import Category, CategoryType
 from app.models.wallets import Wallet
 from app.models.logs import LogAction, LogLevel
 from app.auth.dependencies import get_current_user
 from app.utils.logs_decorator import log_action, SKIP_LOG
-from app.services.wallet_assignment import assign_wallets_for_transaction
+from app.services.recurring_transactions import execute_due_recurring, execute_one
 from app.services.notifications import create_notification
 from app.services.goals import evaluate_goal_completions, flag_expired_goals
 from app.models.notifications import NotificationType
@@ -54,34 +52,6 @@ def _execute_pending_detail(result, kwargs):
     if not count:
         return SKIP_LOG
     return f"{count} recurrente{'s' if count != 1 else ''} ejecutada{'s' if count != 1 else ''}"
-
-
-_FREQUENCY_TO_TIMEDELTA = {
-    RecurringTransactionFrequency.DAILY: timedelta(days=1),
-    RecurringTransactionFrequency.WEEKLY: timedelta(weeks=1),
-    RecurringTransactionFrequency.BIWEEKLY: timedelta(weeks=2),
-    RecurringTransactionFrequency.YEARLY: timedelta(days=365),
-}
-
-
-def _advance_date(current: date, frequency: RecurringTransactionFrequency) -> date:
-    """Calcula la siguiente fecha de ejecucion segun la frecuencia.
-    MONTHLY se maneja aparte porque los meses no tienen duracion fija
-    (28-31 dias); se avanza por calendario, no por timedelta."""
-    if frequency == RecurringTransactionFrequency.MONTHLY:
-        month = current.month + 1
-        year = current.year
-        if month > 12:
-            month = 1
-            year += 1
-        # Ajusta el dia si el mes destino tiene menos dias (ej. 31 -> 28/29)
-        day = current.day
-        while True:
-            try:
-                return date(year, month, day)
-            except ValueError:
-                day -= 1
-    return current + _FREQUENCY_TO_TIMEDELTA[frequency]
 
 
 def _validate_category_for_recurring(category: Category, recurring_type, current_user: User) -> None:
@@ -257,32 +227,6 @@ def resume_recurring(
     return trx
 
 
-def _execute_one(trx: RecurringTransaction, session: Session, wallet_id: Optional[UUID] = None) -> Transaction:
-    """Genera la Transaction real a partir de una recurrencia, la pasa
-    por el servicio de asignacion de wallets, y avanza next_execution."""
-    new_trx = Transaction(
-        user_id=trx.user_id,
-        name=trx.name,
-        description=trx.description,
-        amount=trx.amount,
-        type=trx.type,
-        date=trx.next_execution,
-        category_id=trx.category_id,
-    )
-    session.add(new_trx)
-    session.commit()
-    session.refresh(new_trx)
-
-    assign_wallets_for_transaction(new_trx, session, manual_wallet_id=wallet_id)
-
-    trx.last_executed = trx.next_execution
-    trx.next_execution = _advance_date(trx.next_execution, trx.frequency)
-    session.add(trx)
-    session.commit()
-
-    return new_trx
-
-
 @router.post("/{trx_id}/execute", response_model=RecurringTransactionRead)
 @log_action(action=LogAction.CREATE, table="transactions")
 def execute_recurring_now(
@@ -305,7 +249,8 @@ def execute_recurring_now(
         if not wallet or not wallet.is_active or wallet.user_id != current_user.id:
             raise HTTPException(404, "Wallet not found")
 
-    _execute_one(trx, session, wallet_id)
+    execute_one(trx, session, wallet_id)
+    session.commit()
     session.refresh(trx)
     return trx
 
@@ -316,45 +261,9 @@ def execute_pending(
     session: Session = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ):
-    """
-    Busca las recurrencias activas del usuario con next_execution <= hoy
-    y Auto_Execute=True, genera sus transacciones, y avanza next_execution.
-    Las que tienen Auto_Execute=False quedan pendientes de confirmacion
-    manual via POST /{trx_id}/execute.
-
-    Pensado para ser llamado por un scheduler (cron job) o, en su
-    defecto, al loguearse el usuario.
-    """
+    """Ejecuta las recurrencias automáticas vencidas del usuario autenticado."""
     today = date.today()
-    pending = session.exec(
-        select(RecurringTransaction).where(
-            RecurringTransaction.user_id == current_user.id,
-            RecurringTransaction.is_active == True,
-            RecurringTransaction.status == RecurringTransactionStatus.ACTIVE,
-            RecurringTransaction.auto_execute == True,
-            RecurringTransaction.next_execution <= today,
-        )
-    ).all()
-
-    created_count = 0
-    errors = []
-
-    for trx in pending:
-        try:
-            _execute_one(trx, session)
-            created_count += 1
-            # Aviso persistente: se registro sola sin que el usuario mirara.
-            create_notification(
-                session,
-                user_id=current_user.id,
-                type=NotificationType.RECURRING_EXECUTED,
-                title="Transacción recurrente registrada",
-                message=f'Se registró automáticamente "{trx.name}" por ${float(trx.amount):,.2f}.',
-                entity_type="recurring_transaction",
-                entity_id=trx.id,
-            )
-        except Exception as e:
-            errors.append({"id": str(trx.id), "error": str(e)})
+    created_count, errors = execute_due_recurring(current_user.id, session, today)
 
     # Las recurrentes con auto_execute=False vencidas no se ejecutan solas: se
     # avisa que esperan confirmacion. dedupe evita re-notificar en cada login.

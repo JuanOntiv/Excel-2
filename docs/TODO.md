@@ -8,7 +8,7 @@ Leer `AGENTS.md` y este archivo, consultar `git status --short` y trabajar un pa
 
 1. **Validación básica hecha.** Pasaron las 99 pruebas de backend en PostgreSQL 15, el build y el ciclo de Alembic `upgrade head` → `check` → `downgrade base` → `upgrade head` en una base vacía. En Chromium pasaron registro, cierre de sesión, login, creación de categoría, ingreso y egreso, y persistencia de ambos movimientos en el resumen. Se usó una base desechable con CAPTCHA desactivado. Quedan 29 errores de lint y falta recorrer carteras personalizadas, metas, recurrentes, notificaciones y administración en el navegador.
 2. **Organizar los cambios locales para revisión.** Confirmar el estado del árbol y preparar grupos de commits con sus pruebas y migraciones. Separar la retirada de avatares y los cambios de CI. Revisar Terraform aparte, pues sigue siendo un borrador. El respaldo anterior a las correcciones quedó en `/tmp/finanzas-respaldo.7iFUtA` y puede haber caducado. La validación básica no creó commits.
-3. **Corregir `execute_pending`.** Aislar el fallo de una recurrencia sin perder los movimientos válidos ni contarlos dos veces. Añadir una prueba de integración en PostgreSQL que compruebe el fallo por elemento y la persistencia de los demás.
+3. **Corregir `execute_pending` (hecho).** Cada recurrencia se procesa en un punto de guardado que agrupa el movimiento, las asignaciones de cartera, el avance de fecha y la notificación. El endpoint conserva su respuesta y solo contabiliza los movimientos confirmados.
 4. **Cerrar los pendientes funcionales y de CI.** Verificación de correo, ejecución de recurrencias sin login, pruebas de frontend y limpieza de lint antes de activarlo en CI. Tratar cada cambio por separado.
 5. **Preparar el despliegue manual en AWS y luego Terraform.** Seguir las listas de seguridad y despliegue de este documento.
 
@@ -29,6 +29,8 @@ Cuotas y Turnstile quedaron en `ccbc770` y `421b62f`. Pasaron 15 pruebas de cuot
 
 **Paso 2 cerrado.** Los grupos restantes quedaron en `46b3880` (contraseñas y operaciones sensibles), `7f2809f` (cabeceras y arranque), `f06440e` (vigencia de sesión), `b336a33` (avatares), `5e9e15b` (datos de demo) y `6349ec8` (CI). Sobre ese conjunto pasaron las 99 pruebas de PostgreSQL 15, el build y el ciclo de Alembic `upgrade head` → `check` → `downgrade base` → `upgrade head` en una base vacía. Lint informó 29 errores. Quedan en el árbol el cambio de proxies del Dockerfile, el respaldo de Jenkins y el borrador de Terraform. El siguiente paso es el 3.
 
+**Paso 3 cerrado.** En el corte independiente pasaron la prueba de regresión (`python -m pytest ci/test_recurring_transactions.py -q`) y las 100 pruebas de la suite (`python -m pytest ci -q`) en una base desechable de PostgreSQL 15.20. La suite emitió dos avisos de serialización de Pydantic en las pruebas de metas. También pasó `git diff --check`.
+
 ## Validación pendiente
 
 - [ ] Recorrer en el navegador carteras personalizadas, metas, recurrentes, notificaciones y administración.
@@ -37,7 +39,7 @@ Cuotas y Turnstile quedaron en `ccbc770` y `421b62f`. Pasaron 15 pruebas de cuot
 ## Backend
 
 - [ ] Implementar verificación de correo al registrarse; actualmente se acepta cualquier dirección sin confirmación.
-- [ ] Corregir el manejo de errores de `execute_pending` en `backend/app/routes/recurring_transactions.py`: un fallo de flush puede dejar la sesión en estado de rollback y provocar un 500 al acceder a `trx.id`. Diseñar el aislamiento y rollback por elemento para no perder ni contabilizar incorrectamente los demás movimientos; cubrirlo con pruebas.
+- [x] Aislar en `execute_pending` los fallos de flush por recurrencia. La prueba en `ci/test_recurring_transactions.py` provoca un fallo de PostgreSQL al actualizar la recurrencia intermedia y comprueba que las dos válidas persisten y avanzan. La fallida conserva su fecha y no deja movimiento. El reintento conserva los IDs de los dos movimientos y devuelve cero ejecuciones nuevas.
 - [ ] Decidir e implementar cómo ejecutar las transacciones recurrentes cuando el usuario no inicia sesión. Actualmente se procesan al hacer login; no hay un programador independiente. Considerar también el cierre de metas vencidas que se evalúa en ese flujo.
 
 ## Seguridad (ver `docs/SECURITY.md`)
