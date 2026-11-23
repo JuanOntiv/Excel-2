@@ -6,8 +6,15 @@ export async function updateProfile(payload: Partial<{ name: string; mail: strin
   return data;
 }
 
-export async function deactivateAccount() {
-  await apiClient.delete("/users/me");
+/**
+ * Da de baja la cuenta. Exige la contraseña actual (step-up): antes bastaba un
+ * DELETE, así que una sesión secuestrada podía tumbar la cuenta sin más. Un
+ * captcha no serviría aquí — quien tiene la sesión también lo resolvería.
+ *
+ * DELETE con cuerpo: axios lo manda en `data`, no como segundo argumento.
+ */
+export async function deactivateAccount(currentPassword: string) {
+  await apiClient.delete("/users/me", { data: { current_password: currentPassword } });
 }
 
 export async function changePassword(payload: { current_password: string; new_password: string }) {

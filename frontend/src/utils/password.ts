@@ -2,8 +2,10 @@
 // (app/utils/password.py). El backend es la fuente de verdad; esto es solo UX
 // para dar feedback inmediato antes de enviar el formulario.
 
+export const MIN_PASSWORD_LENGTH = 10;
+
 export const PASSWORD_REQUIREMENTS =
-  "Mínimo 8 caracteres, con al menos una mayúscula, un número y un símbolo.";
+  `Mínimo ${MIN_PASSWORD_LENGTH} caracteres, con al menos una mayúscula, un número y un símbolo.`;
 
 export interface PasswordCheck {
   label: string;
@@ -13,7 +15,7 @@ export interface PasswordCheck {
 /** Lista de requisitos individuales, para mostrar como checklist en vivo. */
 export function getPasswordChecks(password: string): PasswordCheck[] {
   return [
-    { label: "Al menos 8 caracteres", met: password.length >= 8 },
+    { label: `Al menos ${MIN_PASSWORD_LENGTH} caracteres`, met: password.length >= MIN_PASSWORD_LENGTH },
     { label: "Una mayúscula", met: /[A-Z]/.test(password) },
     { label: "Un número", met: /[0-9]/.test(password) },
     { label: "Un símbolo", met: /[^A-Za-z0-9]/.test(password) },
@@ -23,6 +25,12 @@ export function getPasswordChecks(password: string): PasswordCheck[] {
 /**
  * Devuelve un mensaje de error si la contraseña no cumple la política, o null
  * si es válida.
+ *
+ * Solo cubre las reglas de composición. El backend valida además que la
+ * contraseña no esté en una lista de las más comunes y que no contenga el
+ * nombre ni el correo del usuario; esas dos llegan como 400 con el detalle
+ * puesto, así que los formularios muestran `response.data.detail` en vez de un
+ * mensaje propio.
  */
 export function validatePasswordStrength(password: string): string | null {
   const problems = getPasswordChecks(password)

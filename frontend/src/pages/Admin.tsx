@@ -46,6 +46,10 @@ export default function Admin() {
   }
 
   async function handleReactivate(u: User) {
+    // Reactivar tambien es una accion administrativa sobre la cuenta de otra
+    // persona: le devuelve el acceso. Faltaba la confirmacion que si tenia su
+    // contraparte (desactivar).
+    if (!(await confirm({ message: `¿Reactivar la cuenta de ${u.name}? Volverá a poder iniciar sesión.` }))) return;
     setBusyId(u.id);
     try {
       await reactivateUser(u.id);

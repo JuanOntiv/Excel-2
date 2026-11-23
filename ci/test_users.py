@@ -67,6 +67,22 @@ def test_change_password_wrong_current_400(client, make_user, login):
 def test_deactivate_own_account(client, make_user, login):
     make_user(mail="a@test.com", password="Secret123")
     headers = login("a@test.com", "Secret123")
-    assert client.delete("/users/me", headers=headers).status_code == 200
+    # Step-up: la baja exige la contrasena actual en el cuerpo.
+    assert client.request(
+        "DELETE", "/users/me", json={"current_password": "Secret123"}, headers=headers
+    ).status_code == 200
     # Cuenta desactivada: ya no puede loguear.
     assert client.post("/auth/login", data={"username": "a@test.com", "password": "Secret123"}).status_code == 401
+
+
+def test_deactivate_own_account_requires_correct_password(client, make_user, login):
+    """Sin el step-up, una sesion secuestrada tumbaba la cuenta con un DELETE
+    a secas."""
+    make_user(mail="a@test.com", password="Secret123")
+    headers = login("a@test.com", "Secret123")
+
+    assert client.request(
+        "DELETE", "/users/me", json={"current_password": "WRONG"}, headers=headers
+    ).status_code == 400
+    # Sigue activa: puede loguear.
+    assert client.post("/auth/login", data={"username": "a@test.com", "password": "Secret123"}).status_code == 200

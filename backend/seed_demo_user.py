@@ -599,8 +599,8 @@ def main():
     parser.add_argument("--api", default=None, help="URL base del backend (default: $API_URL)")
     parser.add_argument("--name", default="Demo Finanzas")
     parser.add_argument("--mail", default="demo@finanzas.test")
-    parser.add_argument("--password", default="Demo1234!",
-                        help="Debe cumplir la política: 8+, mayúscula, número y símbolo")
+    parser.add_argument("--password", default="Prueba#2026x",
+                        help="Debe cumplir la política: 10+, mayúscula, número, símbolo, y sin\n                             contener el nombre ni el correo (ver app/utils/password.py)")
     parser.add_argument("--transactions", type=int, default=140,
                         help="Objetivo de transacciones (mínimo 100)")
     parser.add_argument("--seed", type=int, default=None,

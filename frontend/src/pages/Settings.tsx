@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
+import { isAxiosError } from "axios";
 import { useNavigate } from "react-router-dom";
 import { Check, X, Sun, Moon, ShieldCheck, User as UserIcon } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
@@ -8,7 +9,8 @@ import { useConfirm } from "../context/ConfirmContext";
 import { useToast } from "../context/ToastContext";
 import { updateProfile, deactivateAccount, changePassword, logoutAllDevices } from "../api/users";
 import { NotificationBell } from "../components/notifications/NotificationBell";
-import { validatePasswordStrength, getPasswordChecks, PASSWORD_REQUIREMENTS } from "../utils/password";
+import { validatePasswordStrength, getPasswordChecks, PASSWORD_REQUIREMENTS, MIN_PASSWORD_LENGTH } from "../utils/password";
+import { isRateLimited, rateLimitMessageFrom } from "../api/notify";
 import { AVATAR_OPTIONS, getAvatarIcon } from "../utils/avatars";
 
 export default function Settings() {
@@ -31,6 +33,12 @@ export default function Settings() {
   const [isSavingPassword, setIsSavingPassword] = useState(false);
 
   const [isDeactivating, setIsDeactivating] = useState(false);
+  // Step-up para la baja de cuenta: el backend exige la contraseña actual, así
+  // que hay que pedirla antes. El campo solo aparece al pulsar el botón, para
+  // no dejar un input de contraseña suelto en la zona de peligro.
+  const [showDeactivateForm, setShowDeactivateForm] = useState(false);
+  const [deactivatePassword, setDeactivatePassword] = useState("");
+  const [deactivateError, setDeactivateError] = useState<string | null>(null);
   const [isLoggingOutAll, setIsLoggingOutAll] = useState(false);
 
   async function handleProfileSubmit(e: FormEvent) {
@@ -80,8 +88,20 @@ export default function Settings() {
       await logout();
       navigate("/login?session=password_changed");
     } catch (err: any) {
-      if (err?.response?.status === 400) {
-        setPasswordError("La contraseña actual es incorrecta.");
+      const detail = err?.response?.data?.detail;
+      if (isRateLimited(err)) {
+        // Los cambios de contraseña van en el tier SENSITIVE (5 cada 5 min por
+        // defecto), mucho más estrecho que el resto de escrituras.
+        setPasswordError(rateLimitMessageFrom(err, "Demasiados intentos"));
+      } else if (err?.response?.status === 400) {
+        // El 400 tanto puede ser "la actual no coincide" como una política de
+        // contraseña incumplida (común, o contiene tu nombre/correo). El
+        // backend manda el motivo; asumir siempre lo primero era engañoso.
+        setPasswordError(
+          detail === "Current password is incorrect"
+            ? "La contraseña actual es incorrecta."
+            : (detail ?? "No se pudo actualizar la contraseña.")
+        );
       } else {
         setPasswordError("No se pudo actualizar la contraseña.");
       }
@@ -107,19 +127,29 @@ export default function Settings() {
     }
   }
 
-  async function handleDeactivate() {
+  async function handleDeactivate(e: FormEvent) {
+    e.preventDefault();
+    setDeactivateError(null);
+
     const ok = await confirm({
       message: "¿Desactivar tu cuenta? Podrás recuperarla contactando soporte, pero perderás acceso inmediato.",
       tone: "danger",
     });
     if (!ok) return;
+
     setIsDeactivating(true);
     try {
-      await deactivateAccount();
+      await deactivateAccount(deactivatePassword);
       await logout();
       navigate("/");
-    } catch {
-      toast.error("No se pudo desactivar la cuenta.");
+    } catch (err) {
+      if (isRateLimited(err)) {
+        setDeactivateError(rateLimitMessageFrom(err, "Demasiados intentos"));
+      } else if (isAxiosError(err) && err.response?.status === 400) {
+        setDeactivateError("La contraseña es incorrecta.");
+      } else {
+        toast.error("No se pudo desactivar la cuenta.");
+      }
       setIsDeactivating(false);
     }
   }
@@ -244,7 +274,7 @@ export default function Settings() {
                 type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                minLength={8}
+                minLength={MIN_PASSWORD_LENGTH}
                 required
                 className="w-full px-3 py-2 rounded-lg border border-line-light dark:border-line-dark bg-transparent focus:outline-none focus:ring-2 focus:ring-accent"
               />
@@ -339,14 +369,56 @@ export default function Settings() {
         <div className="flex flex-col gap-3">
           <p className="text-sm text-ink-muted-light dark:text-ink-muted-dark">
             Desactivar tu cuenta cerrará tu sesión y ocultará tu acceso. Tus datos no se eliminan de inmediato.
+            Se te pedirá tu contraseña para confirmarlo.
           </p>
-          <button
-            onClick={handleDeactivate}
-            disabled={isDeactivating}
-            className="self-start px-4 py-2 rounded-lg border border-negative text-negative font-medium hover:bg-negative/10 disabled:opacity-50"
-          >
-            {isDeactivating ? "Desactivando..." : "Desactivar cuenta"}
-          </button>
+          {showDeactivateForm ? (
+            <form onSubmit={handleDeactivate} className="flex flex-col gap-3">
+              <div>
+                <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">
+                  Confirma tu contraseña
+                </label>
+                <input
+                  type="password"
+                  value={deactivatePassword}
+                  onChange={(e) => setDeactivatePassword(e.target.value)}
+                  required
+                  autoFocus
+                  autoComplete="current-password"
+                  className="w-full px-3 py-2 rounded-lg border border-line-light dark:border-line-dark bg-transparent focus:outline-none focus:ring-2 focus:ring-accent"
+                />
+              </div>
+
+              {deactivateError && <p className="text-sm text-negative">{deactivateError}</p>}
+
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDeactivateForm(false);
+                    setDeactivatePassword("");
+                    setDeactivateError(null);
+                  }}
+                  className="px-4 py-2 rounded-lg border border-line-light dark:border-line-dark text-ink-light dark:text-ink-dark"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={isDeactivating}
+                  className="px-4 py-2 rounded-lg border border-negative text-negative font-medium hover:bg-negative/10 disabled:opacity-50"
+                >
+                  {isDeactivating ? "Desactivando..." : "Desactivar cuenta"}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <button
+              onClick={() => setShowDeactivateForm(true)}
+              className="self-start px-4 py-2 rounded-lg border border-negative text-negative font-medium hover:bg-negative/10"
+            >
+              Desactivar cuenta
+            </button>
+          )}
         </div>
       </section>
 

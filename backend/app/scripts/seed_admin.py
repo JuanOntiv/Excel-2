@@ -22,7 +22,7 @@ from app.db.db import engine, init_db
 # Registra todos los modelos en el mapper de SQLModel antes de instanciar User.
 import app.models  # noqa: F401
 from app.models import User
-from app.utils.password import hash_password
+from app.utils.password import hash_password, validate_password_strength
 
 
 def promote_or_create_admin(mail: str) -> None:
@@ -48,6 +48,15 @@ def promote_or_create_admin(mail: str) -> None:
 
         if password != password_confirm:
             print("Las contrasenas no coinciden. Abortado.")
+            sys.exit(1)
+
+        # La cuenta mas privilegiada del sistema no puede saltarse la politica
+        # que si se le exige a cualquier usuario del registro publico. Este
+        # script no la validaba: se podia crear un admin con "admin".
+        try:
+            validate_password_strength(password, context=(name, mail))
+        except ValueError as exc:
+            print(f"{exc} Abortado.")
             sys.exit(1)
 
         new_admin = User(

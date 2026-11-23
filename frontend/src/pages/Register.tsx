@@ -5,7 +5,7 @@ import { Check, X, Moon, Sun } from "lucide-react";
 import { registerRequest } from "../api/auth";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
-import { validatePasswordStrength, getPasswordChecks } from "../utils/password";
+import { validatePasswordStrength, getPasswordChecks, MIN_PASSWORD_LENGTH } from "../utils/password";
 import { Logo, Wordmark } from "../components/brand/Logo";
 import { CaptchaWidget } from "../components/CaptchaWidget";
 import { captchaConfigured } from "../api/captcha";
@@ -152,7 +152,7 @@ export default function Register() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                minLength={8}
+                minLength={MIN_PASSWORD_LENGTH}
                 className="w-full px-3 py-2 rounded-lg border border-line-light dark:border-line-dark bg-surface-light dark:bg-surface-dark focus:outline-none focus:ring-2 focus:ring-accent"
               />
               <ul className="mt-2 flex flex-col gap-1">
@@ -180,7 +180,7 @@ export default function Register() {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
-                minLength={8}
+                minLength={MIN_PASSWORD_LENGTH}
                 className="w-full px-3 py-2 rounded-lg border border-line-light dark:border-line-dark bg-surface-light dark:bg-surface-dark focus:outline-none focus:ring-2 focus:ring-accent"
               />
               {confirmPassword.length > 0 && confirmPassword !== password && (

@@ -43,6 +43,21 @@ class ChangePasswordRequest(BaseModel):
 
 class AdminResetPasswordRequest(BaseModel):
     new_password: str
+    # Step-up: la contrasena del PROPIO admin que ejecuta la accion. Poder
+    # fijar la contrasena de cualquier usuario con solo un access token robado
+    # era demasiado barato para lo que permite hacer.
+    current_password: str
+
+
+class DeactivateAccountRequest(BaseModel):
+    """Step-up para dar de baja la cuenta.
+
+    Antes este endpoint no pedia nada: con una sesion secuestrada bastaba un
+    DELETE para tumbar la cuenta. Un captcha aqui no serviria de nada (quien ya
+    tiene la sesion tambien lo resolveria); lo que corta el ataque es volver a
+    pedir la contrasena, que el atacante no tiene.
+    """
+    current_password: str
 
 
 # Estas rutas devuelven un dict de mensaje (no la entidad), asi que el
@@ -100,7 +115,9 @@ def register_user(
         )
 
     try:
-        validate_password_strength(user_data.password)
+        # El contexto evita contrasenas construidas con los datos que el propio
+        # formulario acaba de pedir ("Juan1234!" para juan@...).
+        validate_password_strength(user_data.password, context=(user_data.name, user_data.mail))
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
@@ -164,7 +181,8 @@ def change_my_password(
     current_user: User = Depends(get_current_user),
 ):
     """Cambia el password del usuario autenticado. Exige el password actual
-    y verifica que coincida antes de aplicar el nuevo."""
+    y verifica que coincida antes de aplicar el nuevo (step-up: ya lo hacia,
+    por eso aqui no se anade captcha)."""
     if not verify_password(body.current_password, current_user.password):
         record_security_event(
             session,
@@ -179,7 +197,7 @@ def change_my_password(
         )
 
     try:
-        validate_password_strength(body.new_password)
+        validate_password_strength(body.new_password, context=(current_user.name, current_user.mail))
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
@@ -194,6 +212,7 @@ def change_my_password(
     # logout y redirige a /login tras el 200 (ver pages/Settings.tsx), asi que
     # el usuario no se queda con una sesion que empieza a fallar sola.
     revoke_all_user_tokens(current_user.id, session)
+
     record_security_event(
         session,
         action=LogAction.UPDATE,
@@ -231,10 +250,30 @@ def logout_all_my_sessions(
 @router.delete("/me", status_code=status.HTTP_200_OK, dependencies=[Depends(rate_limit(Tier.SENSITIVE))])
 @log_action(action=LogAction.DELETE, level=LogLevel.WARNING, table="users")
 def deactivate_my_account(
+    request: Request,
+    body: DeactivateAccountRequest,
     session: Session = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ):
-    """Soft delete: el usuario desactiva su propia cuenta."""
+    """Soft delete: el usuario desactiva su propia cuenta.
+
+    Exige la contrasena actual en el cuerpo (step-up). Es una peticion DELETE
+    con body, que es legal aunque poco habitual; la alternativa (moverlo a POST)
+    romperia la ruta publica sin ganar nada.
+    """
+    if not verify_password(body.current_password, current_user.password):
+        record_security_event(
+            session,
+            action=LogAction.DELETE,
+            detail="Baja de cuenta rechazada: contrasena incorrecta",
+            user_id=current_user.id,
+            request=request,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect",
+        )
+
     current_user.is_active = False
     current_user.updated_at = datetime.now()
     session.add(current_user)
@@ -243,11 +282,20 @@ def deactivate_my_account(
     # rechaza a los inactivos, pero revocar aqui evita dejar tokens canjeables
     # colgando si la cuenta se reactiva mas tarde.
     revoke_all_user_tokens(current_user.id, session)
+    record_security_event(
+        session,
+        action=LogAction.DELETE,
+        detail="Cuenta desactivada por su propio titular",
+        user_id=current_user.id,
+        request=request,
+    )
     return {"message": "Account deactivated successfully", "name": current_user.name}
 
 
 # =========================================================
 # ENDPOINTS DE ADMIN
+# Los que escriben llevan ademas el tier SENSITIVE: consumen su propio
+# bucket (5 cada 5 min) ademas del WRITE del router. Manda el mas estricto.
 # Requieren is_admin=True (ver app/auth/dependencies_admin.py).
 # No hay forma de auto-otorgarse este rol desde la API: se hace
 # unicamente via app/scripts/seed_admin.py.
@@ -282,6 +330,7 @@ def get_user_by_id_admin(
 @router.delete("/{user_id}/deactivate", status_code=status.HTTP_200_OK, dependencies=[Depends(rate_limit(Tier.SENSITIVE))])
 @log_action(action=LogAction.DELETE, level=LogLevel.WARNING, table="users")
 def deactivate_user_admin(
+    request: Request,
     user_id: UUID,
     session: Session = Depends(get_session),
     current_admin: User = Depends(get_current_admin),
@@ -300,6 +349,23 @@ def deactivate_user_admin(
     # Igual que en la baja propia: sin esto el usuario suspendido conservaba
     # refresh tokens canjeables.
     revoke_all_user_tokens(user.id, session)
+    record_security_event(
+        session,
+        action=LogAction.DELETE,
+        detail=f'Cuenta de "{user.name}" ({user.mail}) desactivada por el admin {current_admin.mail}',
+        user_id=current_admin.id,
+        request=request,
+        commit=False,
+    )
+    create_notification(
+        session,
+        user_id=user.id,
+        type=NotificationType.SECURITY_ACCOUNT_DEACTIVATED,
+        title="Tu cuenta fue desactivada",
+        message="Un administrador desactivó tu cuenta y cerró tus sesiones. Contacta con soporte si crees que es un error.",
+        entity_type="user",
+        entity_id=user.id,
+    )
     return {"message": "User deactivated successfully", "user_id": str(user_id), "name": user.name}
 
 
@@ -326,6 +392,7 @@ def reactivate_user_admin(
 @router.post("/{user_id}/reset-password", status_code=status.HTTP_200_OK, dependencies=[Depends(rate_limit(Tier.SENSITIVE))])
 @log_action(action=LogAction.UPDATE, level=LogLevel.WARNING, table="users", detail_fn=_reset_password_detail)
 def reset_user_password_admin(
+    request: Request,
     user_id: UUID,
     body: AdminResetPasswordRequest,
     session: Session = Depends(get_session),
@@ -334,14 +401,31 @@ def reset_user_password_admin(
     """Un admin fija una nueva contrasena para un usuario sin conocer la
     anterior (a diferencia de POST /users/me/change-password). Revoca
     todos los refresh tokens del usuario para forzar re-login en todos
-    sus dispositivos. No permite tocar la contrasena de OTRO admin."""
+    sus dispositivos. No permite tocar la contrasena de OTRO admin.
+
+    Exige la contrasena del PROPIO admin (step-up): sin esto, un access token
+    de admin robado permitia apoderarse de cualquier cuenta del sistema con una
+    sola peticion."""
+    if not verify_password(body.current_password, current_admin.password):
+        record_security_event(
+            session,
+            action=LogAction.UPDATE,
+            detail=f"Reset de contrasena rechazado: contrasena de admin incorrecta ({current_admin.mail})",
+            user_id=current_admin.id,
+            request=request,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect",
+        )
+
     user = session.get(User, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     if user.is_admin and user.id != current_admin.id:
         raise HTTPException(status_code=400, detail="Cannot reset another admin's password")
     try:
-        validate_password_strength(body.new_password)
+        validate_password_strength(body.new_password, context=(user.name, user.mail))
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
@@ -351,12 +435,30 @@ def reset_user_password_admin(
     # revoke_all_user_tokens hace su propio commit, persistiendo tambien
     # el cambio de password pendiente en la misma transaccion.
     revoke_all_user_tokens(user.id, session)
+    record_security_event(
+        session,
+        action=LogAction.UPDATE,
+        detail=f'Contrasena de "{user.name}" ({user.mail}) restablecida por el admin {current_admin.mail}',
+        user_id=current_admin.id,
+        request=request,
+        commit=False,
+    )
+    create_notification(
+        session,
+        user_id=user.id,
+        type=NotificationType.SECURITY_ADMIN_PASSWORD_RESET,
+        title="Un administrador restableció tu contraseña",
+        message="Se fijó una contraseña nueva para tu cuenta y se cerraron tus sesiones. Si no lo pediste, contacta con soporte.",
+        entity_type="user",
+        entity_id=user.id,
+    )
     return {"message": "Password reset successfully", "user_id": str(user_id)}
 
 
 @router.delete("/{user_id}/hard", status_code=status.HTTP_200_OK, dependencies=[Depends(rate_limit(Tier.SENSITIVE))])
 @log_action(action=LogAction.DELETE, level=LogLevel.ERROR, table="users")
 def hard_delete_user_admin(
+    request: Request,
     user_id: UUID,
     session: Session = Depends(get_session),
     current_admin: User = Depends(get_current_admin),
@@ -419,6 +521,16 @@ def hard_delete_user_admin(
         session.delete(log)
 
     deleted_name = user.name
+    deleted_mail = user.mail
     session.delete(user)
     session.commit()
+    # Se registra DESPUES del commit: el bucle de arriba borra los logs del
+    # usuario borrado, y este evento cuelga del admin, no de el.
+    record_security_event(
+        session,
+        action=LogAction.DELETE,
+        detail=f'Borrado fisico de "{deleted_name}" ({deleted_mail}) por el admin {current_admin.mail}',
+        user_id=current_admin.id,
+        request=request,
+    )
     return {"message": "User permanently deleted", "user_id": str(user_id), "name": deleted_name}

@@ -265,8 +265,8 @@ def seed_user(profile):
 
 def main():
     profiles = [
-        {"name": "Ana García", "mail": "ana.demo@finanzas.test", "password": "Demo1234!"},
-        {"name": "Bruno López", "mail": "bruno.demo@finanzas.test", "password": "Demo1234!"},
+        {"name": "Ana García", "mail": "ana.demo@finanzas.test", "password": "Prueba#2026x"},
+        {"name": "Bruno López", "mail": "bruno.demo@finanzas.test", "password": "Prueba#2026x"},
     ]
     for p in profiles:
         seed_user(p)

@@ -117,7 +117,9 @@ def test_deactivating_own_account_revokes_refresh_tokens(client, make_user):
     tokens = client.post("/auth/login", data={"username": "a@test.com", "password": "Secret123"}).json()
     headers = {"Authorization": f"Bearer {tokens['access_token']}"}
 
-    assert client.delete("/users/me", headers=headers).status_code == 200
+    assert client.request(
+        "DELETE", "/users/me", json={"current_password": "Secret123"}, headers=headers
+    ).status_code == 200
     assert _refresh(client, tokens["refresh_token"]).status_code == 401
 
 

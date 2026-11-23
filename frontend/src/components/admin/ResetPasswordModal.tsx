@@ -2,7 +2,9 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { X } from "lucide-react";
 import { resetUserPassword } from "../../api/admin";
-import { validatePasswordStrength, PASSWORD_REQUIREMENTS } from "../../utils/password";
+import { validatePasswordStrength, PASSWORD_REQUIREMENTS, MIN_PASSWORD_LENGTH } from "../../utils/password";
+import { useConfirm } from "../../context/ConfirmContext";
+import { isRateLimited, rateLimitMessageFrom } from "../../api/notify";
 import type { User } from "../../types";
 
 interface Props {
@@ -12,11 +14,15 @@ interface Props {
 }
 
 // Modal para que un admin fije una nueva contrasena a un usuario. No pide la
-// contrasena actual (a diferencia de la de Settings): es una accion
-// administrativa. El backend revoca las sesiones del usuario al aplicarla.
+// contrasena del usuario afectado (para eso esta la de Settings), pero SI la
+// del propio admin: es un step-up, porque con un access token de admin robado
+// esta ruta bastaba para apoderarse de cualquier cuenta del sistema.
+// El backend revoca las sesiones del usuario al aplicarla.
 export function ResetPasswordModal({ user, onClose, onDone }: Props) {
+  const askConfirmation = useConfirm();
   const [newPassword, setNewPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [adminPassword, setAdminPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -29,19 +35,36 @@ export function ResetPasswordModal({ user, onClose, onDone }: Props) {
       setError(weakness);
       return;
     }
-    if (newPassword !== confirm) {
+    if (newPassword !== confirmPassword) {
       setError("Las contraseñas no coinciden.");
       return;
     }
 
+    // Faltaba: era la unica accion destructiva del panel de admin sin
+    // confirmacion, y cierra todas las sesiones de la persona afectada.
+    const ok = await askConfirmation({
+      message: `¿Restablecer la contraseña de ${user.name}? Se cerrarán todas sus sesiones y tendrá que usar la nueva contraseña.`,
+      confirmLabel: "Restablecer",
+      tone: "danger",
+    });
+    if (!ok) return;
+
     setIsSubmitting(true);
     try {
-      await resetUserPassword(user.id, newPassword);
+      await resetUserPassword(user.id, newPassword, adminPassword);
       onDone();
       onClose();
     } catch (err: any) {
-      if (err?.response?.status === 400) {
-        setError(err.response.data?.detail ?? "No se pudo restablecer la contraseña.");
+      const detail = err?.response?.data?.detail;
+      if (isRateLimited(err)) {
+        // Las acciones de admin van en el tier SENSITIVE, mucho mas estrecho.
+        setError(rateLimitMessageFrom(err, "Demasiadas acciones seguidas"));
+      } else if (err?.response?.status === 400) {
+        setError(
+          detail === "Current password is incorrect"
+            ? "Tu contraseña de administrador es incorrecta."
+            : (detail ?? "No se pudo restablecer la contraseña.")
+        );
       } else {
         setError("No se pudo restablecer la contraseña.");
       }
@@ -74,7 +97,7 @@ export function ResetPasswordModal({ user, onClose, onDone }: Props) {
               type="password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              minLength={8}
+              minLength={MIN_PASSWORD_LENGTH}
               required
               autoFocus
               className={inputClass}
@@ -85,11 +108,28 @@ export function ResetPasswordModal({ user, onClose, onDone }: Props) {
             <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">Confirmar contraseña</label>
             <input
               type="password"
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
               required
               className={inputClass}
             />
+          </div>
+
+          <div className="pt-3 border-t border-line-light dark:border-line-dark">
+            <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">
+              Tu contraseña de administrador
+            </label>
+            <input
+              type="password"
+              value={adminPassword}
+              onChange={(e) => setAdminPassword(e.target.value)}
+              required
+              autoComplete="current-password"
+              className={inputClass}
+            />
+            <p className="mt-1 text-xs text-ink-muted-light dark:text-ink-muted-dark">
+              Se pide para confirmar que eres tú quien ejecuta la acción.
+            </p>
           </div>
 
           {error && <p className="text-sm text-negative">{error}</p>}
