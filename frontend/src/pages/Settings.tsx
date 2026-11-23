@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { isAxiosError } from "axios";
 import { useNavigate } from "react-router-dom";
-import { Check, X, Sun, Moon, ShieldCheck, User as UserIcon } from "lucide-react";
+import { Check, X, Sun, Moon, ShieldCheck } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import { useConfirm } from "../context/ConfirmContext";
@@ -11,7 +11,6 @@ import { updateProfile, deactivateAccount, changePassword, logoutAllDevices } fr
 import { NotificationBell } from "../components/notifications/NotificationBell";
 import { validatePasswordStrength, getPasswordChecks, PASSWORD_REQUIREMENTS, MIN_PASSWORD_LENGTH } from "../utils/password";
 import { isRateLimited, rateLimitMessageFrom } from "../api/notify";
-import { AVATAR_OPTIONS, getAvatarIcon } from "../utils/avatars";
 
 export default function Settings() {
   const { user, refreshUser, logout } = useAuth();
@@ -22,7 +21,6 @@ export default function Settings() {
 
   const [name, setName] = useState(user?.name ?? "");
   const [mail, setMail] = useState(user?.mail ?? "");
-  const [avatarKey, setAvatarKey] = useState(user?.avatar_key ?? null);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
@@ -46,7 +44,7 @@ export default function Settings() {
     setProfileError(null);
     setIsSavingProfile(true);
     try {
-      await updateProfile({ name, mail, avatar_key: avatarKey });
+      await updateProfile({ name, mail });
       await refreshUser();
       toast.success("Perfil actualizado.");
     } catch (err: any) {
@@ -185,40 +183,6 @@ export default function Settings() {
           </div>
         </div>
         <form onSubmit={handleProfileSubmit} className="flex flex-col gap-4">
-          <div>
-            <label className="block text-sm font-medium mb-2 text-ink-light dark:text-ink-dark">Avatar</label>
-            <div className="flex items-center gap-4">
-              <div className="flex items-center justify-center w-14 h-14 rounded-full bg-accent/10 text-accent shrink-0">
-                {(() => {
-                  const SelectedIcon = getAvatarIcon(avatarKey);
-                  return SelectedIcon ? <SelectedIcon size={26} /> : <UserIcon size={24} />;
-                })()}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {AVATAR_OPTIONS.map((option) => {
-                  const Icon = option.icon;
-                  const isSelected = avatarKey === option.key;
-                  return (
-                    <button
-                      key={option.key}
-                      type="button"
-                      title={option.label}
-                      aria-label={option.label}
-                      aria-pressed={isSelected}
-                      onClick={() => setAvatarKey(isSelected ? null : option.key)}
-                      className={`flex items-center justify-center w-9 h-9 rounded-full border transition-colors ${
-                        isSelected
-                          ? "border-accent bg-accent/10 text-accent"
-                          : "border-line-light dark:border-line-dark text-ink-muted-light dark:text-ink-muted-dark hover:border-accent/50"
-                      }`}
-                    >
-                      <Icon size={17} />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">Nombre</label>

@@ -35,6 +35,11 @@ def test_update_profile(client, make_user, login):
     resp = client.patch("/users/me", json={"name": "Ana Maria"}, headers=headers)
     assert resp.status_code == 200
     assert resp.json()["name"] == "Ana Maria"
+    assert "avatar_key" not in resp.json()
+    profile = client.get("/users/me", headers=headers)
+    assert profile.status_code == 200
+    assert profile.json()["name"] == "Ana Maria"
+    assert "avatar_key" not in profile.json()
 
 
 def test_change_password_flow(client, make_user, login):
