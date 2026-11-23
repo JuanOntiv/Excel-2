@@ -292,7 +292,7 @@ def execute_pending(
     # periodo termino (caso time-based que ninguna escritura de transaccion
     # dispara) y para evaluar metas completadas por las recurrentes recien creadas.
     evaluate_goal_completions(current_user.id, session)
-    flag_expired_goals(current_user.id, session)
+    flag_expired_goals(current_user.id, session, today=today)
 
     return {
         "message": f"Executed {created_count} pending recurring transactions",

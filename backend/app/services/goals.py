@@ -84,11 +84,6 @@ def _money(amount: float) -> str:
     return f"${amount:,.2f}"
 
 
-def _as_date(value) -> date:
-    """Normaliza start_date/end_date (declarados datetime, columna Date) a date."""
-    return value.date() if isinstance(value, datetime) else value
-
-
 def _flag_goal(goal: Goal, status: GoalStatus, notif_type: NotificationType,
                title: str, message: str, session: Session) -> None:
     """Cambia el status de la meta y encola la notificacion (sin commit)."""
@@ -116,7 +111,7 @@ def evaluate_goal_completions(user_id: UUID, session: Session) -> None:
 
     El caso "termino el periodo sin cumplir" (income/savings) y "se respeto el
     presupuesto" (expense_limit) NO se detectan aqui: dependen del end_date y los
-    resuelve flag_expired_goals() en el login.
+    resuelve flag_expired_goals() en el login y en la tarea programada.
 
     La deduplicacion sale gratis: al pasar status a ACHIEVED/FAILED, la meta deja
     de ser ACTIVE y no vuelve a evaluarse.
@@ -126,7 +121,7 @@ def evaluate_goal_completions(user_id: UUID, session: Session) -> None:
             Goal.user_id == user_id,
             Goal.is_active == True,
             Goal.status == GoalStatus.ACTIVE,
-        )
+        ).order_by(Goal.id).with_for_update().execution_options(populate_existing=True)
     ).all()
 
     changed = False
@@ -160,60 +155,60 @@ def evaluate_goal_completions(user_id: UUID, session: Session) -> None:
         session.commit()
 
 
-def flag_expired_goals(user_id: UUID, session: Session) -> None:
-    """Login: resuelve el desenlace de las metas ACTIVAS cuyo periodo ya termino
-    (end_date < hoy). Este es el detonante time-based que ninguna escritura de
-    transaccion provoca:
+def expired_goal_filters(today: date):
+    return (
+        Goal.is_active == True,
+        Goal.status == GoalStatus.ACTIVE,
+        Goal.end_date < today,
+    )
 
-    - income / savings: current >= target -> ACHIEVED, si no -> FAILED (GOAL_FAILED)
-    - expense_limit:    current <= target -> ACHIEVED (se respeto el presupuesto);
-      si estuviera por encima ya se habria marcado FAILED en tiempo real.
-    """
-    today = date.today()
-    active_goals = session.exec(
+
+def flag_expired_goals(user_id: UUID, session: Session, *, today: date | None = None) -> None:
+    """Cierra las metas activas cuyo periodo ya terminó."""
+    expired_goals = session.exec(
         select(Goal).where(
             Goal.user_id == user_id,
-            Goal.is_active == True,
-            Goal.status == GoalStatus.ACTIVE,
-        )
+            *expired_goal_filters(today or date.today()),
+        ).order_by(Goal.id).with_for_update().execution_options(populate_existing=True)
     ).all()
 
-    changed = False
-    for goal in active_goals:
-        if _as_date(goal.end_date) >= today:
-            continue  # sigue en curso
-
-        progress = compute_goal_progress(goal, session)
-        current = progress["current_amount"]
+    for goal in expired_goals:
+        current = compute_goal_progress(goal, session)["current_amount"]
         target = float(goal.target_amount)
 
         if goal.goal_type == GoalType.EXPENSE_LIMIT:
-            _flag_goal(
-                goal, GoalStatus.ACHIEVED, NotificationType.GOAL_ACHIEVED,
-                "Presupuesto respetado",
-                f'Cerraste "{goal.name}" sin rebasar el límite: '
-                f"{_money(current)} de {_money(target)}.",
-                session,
-            )
-            changed = True
-        else:  # INCOME / SAVINGS
-            if current >= target:
+            if current > target:
                 _flag_goal(
-                    goal, GoalStatus.ACHIEVED, NotificationType.GOAL_ACHIEVED,
-                    "¡Meta cumplida!",
-                    f'Cerraste tu meta "{goal.name}" alcanzando '
+                    goal, GoalStatus.FAILED, NotificationType.GOAL_EXCEEDED,
+                    "Límite de gasto rebasado",
+                    f'Rebasaste el presupuesto de "{goal.name}": '
                     f"{_money(current)} de {_money(target)}.",
                     session,
                 )
             else:
                 _flag_goal(
-                    goal, GoalStatus.FAILED, NotificationType.GOAL_FAILED,
-                    "Meta no cumplida",
-                    f'Terminó el periodo de "{goal.name}" sin alcanzar la meta: '
+                    goal, GoalStatus.ACHIEVED, NotificationType.GOAL_ACHIEVED,
+                    "Presupuesto respetado",
+                    f'Cerraste "{goal.name}" sin rebasar el límite: '
                     f"{_money(current)} de {_money(target)}.",
                     session,
                 )
-        changed = True
+        elif current >= target:
+            _flag_goal(
+                goal, GoalStatus.ACHIEVED, NotificationType.GOAL_ACHIEVED,
+                "¡Meta cumplida!",
+                f'Cerraste tu meta "{goal.name}" alcanzando '
+                f"{_money(current)} de {_money(target)}.",
+                session,
+            )
+        else:
+            _flag_goal(
+                goal, GoalStatus.FAILED, NotificationType.GOAL_FAILED,
+                "Meta no cumplida",
+                f'Terminó el periodo de "{goal.name}" sin alcanzar la meta: '
+                f"{_money(current)} de {_money(target)}.",
+                session,
+            )
 
-    if changed:
+    if expired_goals:
         session.commit()

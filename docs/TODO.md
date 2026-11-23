@@ -40,7 +40,26 @@ Cuotas y Turnstile quedaron en `ccbc770` y `421b62f`. Pasaron 15 pruebas de cuot
 
 - [ ] Implementar verificación de correo al registrarse; actualmente se acepta cualquier dirección sin confirmación.
 - [x] Aislar en `execute_pending` los fallos de flush por recurrencia. La prueba en `ci/test_recurring_transactions.py` provoca un fallo de PostgreSQL al actualizar la recurrencia intermedia y comprueba que las dos válidas persisten y avanzan. La fallida conserva su fecha y no deja movimiento. El reintento conserva los IDs de los dos movimientos y devuelve cero ejecuciones nuevas.
-- [ ] Decidir e implementar cómo ejecutar las transacciones recurrentes cuando el usuario no inicia sesión. Actualmente se procesan al hacer login; no hay un programador independiente. Considerar también el cierre de metas vencidas que se evalúa en ese flujo.
+- [x] Implementar la tarea de recurrencias automáticas sin login y cierre de metas vencidas. El comando y `POST /recurring-transactions/execute-pending` usan el mismo servicio. PostgreSQL bloquea las recurrencias mientras se confirma el movimiento, sus asignaciones, el avance de fecha y la notificación. Cada invocación procesa hasta una fecha por recurrencia; si quedan fechas atrasadas, las siguientes invocaciones las procesan en orden. Las recurrencias manuales conservan su flujo de confirmación y su aviso al iniciar sesión.
+- [ ] Configurar el cron en el entorno desplegado y verificar que se ejecuta con la zona horaria esperada. Siguen pendientes los demás puntos del paso 4.
+
+### Invocar la tarea programada
+
+Programa un cron externo, por ejemplo cada hora, con el entorno del backend, acceso a PostgreSQL y las migraciones aplicadas. Ejecuta el comando desde `backend/` con el Python del entorno de la aplicación. El proceso usa la fecha local del backend.
+
+```sh
+python -m app.scripts.run_scheduled_finances
+```
+
+Con Docker Compose, desde la raíz del repositorio:
+
+```sh
+docker compose -f docker/docker-compose.yml exec -T backend python -m app.scripts.run_scheduled_finances
+```
+
+En cada pasada, la tarea registra las recurrencias automáticas vencidas de cuentas activas y luego evalúa sus metas. También cierra las metas cuyo `end_date` es anterior a hoy para cuentas activas que solo tienen metas vencidas. El cambio de estado y el aviso de cada meta se confirman juntos. El comando registra el total de movimientos y devuelve código 1 si hubo fallos; las ejecuciones confirmadas quedan persistidas y el cron puede reintentar.
+
+**Validación del paso 4 (recurrencias y metas).** En una base desechable de PostgreSQL 15.20 pasaron las 102 pruebas de `python -m pytest ci -q`. La suite conservó los dos avisos de serialización de Pydantic de las pruebas de metas. Las tres pruebas de `python -m pytest ci/test_recurring_transactions.py -q` cubrieron el fallo aislado por recurrencia, la ejecución del comando sin login, la exclusión de confirmaciones manuales, el reintento, el solapamiento con el endpoint y el cierre de metas sin recurrencias. Pasó `git diff --check`.
 
 ## Seguridad (ver `docs/SECURITY.md`)
 

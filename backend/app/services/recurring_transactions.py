@@ -1,4 +1,4 @@
-"""Ejecución de recurrencias para el endpoint de ejecución pendiente."""
+"""Ejecución de recurrencias compartida por el login y la tarea programada."""
 from datetime import date, timedelta
 from typing import Optional
 from uuid import UUID
