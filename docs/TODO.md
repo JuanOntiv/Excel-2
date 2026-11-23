@@ -1,35 +1,99 @@
 # TODO
 
-Status snapshot as of the last working session. Update this as items get resolved so it stays trustworthy.
+Estado revisado el 22 de noviembre de 2026. La aplicación tiene implementadas las funciones principales de finanzas, cuentas y administración. Actualizar esta lista conforme se resuelvan los pendientes.
+
+## Cómo retomar en otro chat
+
+Leer `AGENTS.md` y este archivo, consultar `git status --short` y trabajar un paso por chat. Al cerrar cada paso, anotar aquí el resultado, las comprobaciones y lo que falta.
+
+1. **Validación básica hecha.** Pasaron las 99 pruebas de backend en PostgreSQL 15, el build y el ciclo de Alembic `upgrade head` → `check` → `downgrade base` → `upgrade head` en una base vacía. En Chromium pasaron registro, cierre de sesión, login, creación de categoría, ingreso y egreso, y persistencia de ambos movimientos en el resumen. Se usó una base desechable con CAPTCHA desactivado. Quedan 29 errores de lint y falta recorrer carteras personalizadas, metas, recurrentes, notificaciones y administración en el navegador.
+2. **Organizar los cambios locales para revisión.** Confirmar el estado del árbol y preparar grupos de commits con sus pruebas y migraciones. Separar la retirada de avatares y los cambios de CI. Revisar Terraform aparte, pues sigue siendo un borrador. El respaldo anterior a las correcciones quedó en `/tmp/finanzas-respaldo.7iFUtA` y puede haber caducado. La validación básica no creó commits.
+3. **Corregir `execute_pending`.** Aislar el fallo de una recurrencia sin perder los movimientos válidos ni contarlos dos veces. Añadir una prueba de integración en PostgreSQL que compruebe el fallo por elemento y la persistencia de los demás.
+4. **Cerrar los pendientes funcionales y de CI.** Verificación de correo, ejecución de recurrencias sin login, pruebas de frontend y limpieza de lint antes de activarlo en CI. Tratar cada cambio por separado.
+5. **Preparar el despliegue manual en AWS y luego Terraform.** Seguir las listas de seguridad y despliegue de este documento.
+
+Revisión del paso 2 en `09840f6`: el índice estaba vacío, con 50 archivos rastreados modificados o eliminados y 30 archivos sin seguimiento. `git diff --check` pasó y el directorio del respaldo sigue presente. No se repitieron las pruebas del paso 1.
+
+Orden propuesto para preparar los commits:
+
+1. Auditoría y notificaciones de seguridad, con migraciones `b7f1c9d2a4e0` y `c3e8a5b71d94`, y pruebas de logs junto con los productores de eventos que cubren.
+2. Cuotas y aviso de 429, con los fixtures y pruebas correspondientes. Después, Turnstile en login y registro con sus pruebas y configuración de frontend. Compartir la infraestructura de avisos entre ambos.
+3. Política de contraseñas y confirmación de operaciones sensibles, con formularios, clientes API, pruebas y ajustes de contraseñas en los scripts de demo.
+4. Cabeceras y configuración de arranque, con pruebas de cabeceras. Revisar aparte la confianza en proxies del Dockerfile antes de aprobar ese cambio.
+5. Retirada de avatares con la migración `d5a7e2f9b103` y su aserción de contrato en `test_users.py`. Los cambios de categorías de demo y su ejemplo de documentación forman un grupo aparte.
+6. CI en revisión propia, con auditorías informativas y retirada de Jenkins. `ci/Jenkinsfile.trash/Jenkinsfile` es idéntico al Jenkinsfile rastreado en `HEAD`. Terraform queda como borrador para revisión posterior. La documentación de seguridad acompaña los cambios que describe y las instrucciones de agentes y seguimiento pueden ir en un commit propio.
+
+Primer grupo registrado en `b55fc47` (`backend: add security audit events`). La suite de backend de ese grupo pasó en PostgreSQL 15, incluidos los siete casos de auditoría. En el esquema vacío también pasaron `alembic upgrade head`, `alembic check`, `alembic downgrade b7f1c9d2a4e0` y la vuelta a `head`. Queda probar el downgrade del ENUM con filas y preparar los demás commits por fragmentos, empezando por cuotas y Turnstile.
+
+Cuotas y Turnstile quedaron en `ccbc770` y `421b62f`. Pasaron 15 pruebas de cuotas y 26 de CAPTCHA y autenticación en PostgreSQL 15. El build pasó en ambos cortes y lint informó 30 errores en cada uno.
+
+**Paso 2 cerrado.** Los grupos restantes quedaron en `46b3880` (contraseñas y operaciones sensibles), `7f2809f` (cabeceras y arranque), `f06440e` (vigencia de sesión), `b336a33` (avatares), `5e9e15b` (datos de demo) y `6349ec8` (CI). Sobre ese conjunto pasaron las 99 pruebas de PostgreSQL 15, el build y el ciclo de Alembic `upgrade head` → `check` → `downgrade base` → `upgrade head` en una base vacía. Lint informó 29 errores. Quedan en el árbol el cambio de proxies del Dockerfile, el respaldo de Jenkins y el borrador de Terraform. El siguiente paso es el 3.
+
+## Validación pendiente
+
+- [ ] Recorrer en el navegador carteras personalizadas, metas, recurrentes, notificaciones y administración.
+- [ ] Confirmar si existe algún despliegue previo y su estado; los archivos del repositorio por sí solos no lo demuestran.
 
 ## Backend
 
-- [ ] Email verification on registration (currently any email is accepted at face value, with no confirmation step).
-- [ ] `execute_pending`'s `except` block (`routes/recurring_transactions.py`, around line 331) does `str(trx.id)` after a failed flush without calling `session.rollback()` first → `PendingRollbackError` (500 instead of the graceful per-item `errors` list). Needs a `session.rollback()` in that except block.
+- [ ] Implementar verificación de correo al registrarse; actualmente se acepta cualquier dirección sin confirmación.
+- [ ] Corregir el manejo de errores de `execute_pending` en `backend/app/routes/recurring_transactions.py`: un fallo de flush puede dejar la sesión en estado de rollback y provocar un 500 al acceder a `trx.id`. Diseñar el aislamiento y rollback por elemento para no perder ni contabilizar incorrectamente los demás movimientos; cubrirlo con pruebas.
+- [ ] Decidir e implementar cómo ejecutar las transacciones recurrentes cuando el usuario no inicia sesión. Actualmente se procesan al hacer login; no hay un programador independiente. Considerar también el cierre de metas vencidas que se evalúa en ese flujo.
+
+## Seguridad (ver `docs/SECURITY.md`)
+
+- [ ] Adaptar la CSP al dominio real de la API en AWS y a la configuración final del frontend. `frontend/vercel.json` contiene un host de ejemplo y usa `Content-Security-Policy-Report-Only`, que no bloquea violaciones; probarla y después activarla en el servicio que entregue el frontend.
+- [ ] Configurar y verificar las variables de CAPTCHA, cuotas y demás ajustes de seguridad en el despliegue elegido; adaptar las instrucciones de Render/Vercel de `docs/SECURITY.md` a AWS.
+- [ ] Probar el downgrade de `c3e8a5b71d94` con filas de prueba que usen los valores nuevos del ENUM y verificar que solo se pierdan las filas previstas. El ciclo con una base vacía ya pasó.
+- [ ] Decidir `ALLOWED_HOSTS` para `TrustedHostMiddleware` según los dominios y health checks reales de AWS.
+- [ ] Revisar la configuración de proxies e IP del cliente para la arquitectura elegida: no confiar en cabeceras que pueda falsificar el cliente para controles de seguridad.
+- [ ] Exponer `Retry-After` mediante CORS para que el frontend pueda mostrar el tiempo de espera cuando la API responda con 429 desde otro origen.
+- [ ] Programar la purga de logs (`python -m app.scripts.purge_logs --apply`) y definir su retención.
+- [ ] Evaluar sustituir los tokens en `localStorage` por cookies `httpOnly` con `SameSite` y protección CSRF; requiere modificar el flujo de autenticación.
+- [ ] Evitar la enumeración de cuentas en `POST /users/register`, coordinándolo con el flujo de confirmación por correo.
+- [ ] Evaluar un almacenamiento compartido para límites y cuotas si se usan varios procesos o instancias: actualmente viven en memoria y se reinician con el proceso.
 
 ## Frontend
 
-- [ ] General visual/design polish pass across the whole app — the current palette and layout are functional but there's an open-ended desire to keep improving the overall look and feel.
-- [ ] Design or commission an app logo/branding mark, and apply it consistently (landing page, sidebar, browser tab favicon).
-- [ ] Mobile header overflow: at narrow viewports (~375px) the "Nuevo ingreso"/"Nuevo egreso" button in `TransactionsView.tsx`'s title row gets clipped/pushed off-screen instead of wrapping. Found 2026-07-26 while verifying the wallet selector feature; not caused by that change, still unfixed.
+- [ ] Dar una pasada general de diseño y consistencia visual.
+- [ ] Revisar la aplicación del branding existente en landing, barra lateral y favicon; ya hay un componente de logo y un favicon, así que verificar antes de plantear uno nuevo.
+- [ ] Corregir el desbordamiento de los botones «Nuevo ingreso»/«Nuevo egreso» en pantallas estrechas (~375 px) en `TransactionsView.tsx`.
 
-## AI features
+## Pruebas y CI
 
-- [ ] Open-ended: "add AI" to the app. No specific feature defined yet — needs scoping before this can move forward. Some directions worth considering when this gets picked up: spending insights/summaries, anomaly detection on transactions, natural-language transaction entry, or a chat-based query interface over the user's own data. Needs a decision on scope before any implementation work starts.
+- [ ] Añadir pruebas automatizadas de frontend, al menos para login y creación/edición de transacciones. No hay suite Vitest/React Testing Library configurada.
+- [x] Ejecutar la suite de backend contra PostgreSQL 15. Pasaron 99 pruebas en una base dedicada. Para repetirla, usar `DATABASE_URL="...finanzas_test" pytest ci -v`; la suite trunca tablas y elimina el esquema, así que debe apuntar a una base desechable.
+- [ ] Revisar y corregir los resultados de lint del frontend; el workflow actual lo omite aunque sí ejecuta el build.
+- [ ] Revisar los resultados de `pip-audit` y `npm audit`: actualmente son informativos y no bloquean CI.
 
-## Testing
+## Despliegue en AWS
 
-- [ ] Frontend has no automated tests yet (no Vitest/RTL setup, no `*.test.*` files). Backend now has a 45-scenario `pytest` suite across `ci/` (auth, users, admin, password, rate limiting, goals — run against a real Postgres via `ci/conftest.py`, not SQLite in-memory) — frontend should get at least a small Vitest + React Testing Library suite covering the critical path (login, create transaction, edit transaction) for consistency.
+### 1. Manual, para aprender
 
-## Deployment & polish (biggest portfolio-value items, per project notes)
+- [ ] Elegir y documentar una arquitectura de AWS adecuada para frontend, API y PostgreSQL, junto con sus costos estimados, región y límites. Definir dominio y HTTPS.
+- [ ] Crear y configurar manualmente la infraestructura y desplegar frontend y backend; gestionar secretos y variables de entorno sin subirlos al repositorio.
+- [ ] Configurar base de datos, conectividad, copias de seguridad, migraciones Alembic y recuperación; verificar que el despliegue aplique las migraciones antes de atender tráfico.
+- [ ] Configurar CORS, dominios, proxy, health checks, seguridad y observabilidad según la arquitectura elegida.
+- [ ] Probar de extremo a extremo autenticación, movimientos, recurrentes, CAPTCHA, límites, exportación y cabeceras. Documentar los pasos y decisiones aprendidos.
 
-- [ ] Deploy to a cloud provider. Still not done — no `fly.toml`/`render.yaml`/CD workflow found; `.github/workflows/ci.yml` only runs tests/build, it doesn't deploy anywhere.
-- [ ] Expand `README.md` with screenshots and an architecture diagram once the app is closer to final. Still not done — no images in the repo yet, and `README.md` references a `.env.example` for setup that doesn't actually exist (only a real, populated `.env`) — worth adding one so the documented setup steps actually work for a fresh clone.
+### 2. Automatización con Terraform
 
-## Explicitly deferred (not bugs, just "later")
+- [ ] Revisar el contenido existente de `ci/terraform/` y decidir si sirve como punto de partida; actualmente está sin seguimiento en Git.
+- [ ] Modelar con Terraform la infraestructura aprendida en el despliegue manual, definiendo entornos, variables, permisos y manejo seguro del estado y secretos.
+- [ ] Decidir cómo importar o reemplazar los recursos creados manualmente, revisar el plan y validar que la infraestructura se pueda reproducir sin perder datos.
+- [ ] Documentar el flujo de cambios y evaluar automatizar el despliegue de la aplicación; el workflow actual de GitHub Actions no despliega.
 
-- Language/i18n support beyond the removed placeholder button.
-- Editing type/frequency/start_date on an existing recurring transaction (currently disabled in the form — needs a decision on how `next_execution` should recalculate if this is ever allowed).
-- Changing `rule_type` on an existing wallet rule (currently requires deleting and recreating instead).
-- Wallet-rule-match notifications (`RULE_MATCHED`) — deliberately deferred when the notifications system was built; noisy signal, needs an aggregation decision before implementing.
-- Exploring blockchain — deliberately ruled out for this project; if pursued, it belongs in a separate project where it addresses a real architectural need.
+## Documentación y presentación
+
+- [ ] Añadir un `.env.example` en la raíz sin secretos y corregir las instrucciones de instalación del README.
+- [ ] Completar el README con pruebas, capturas, arquitectura, despliegue y una licencia cuando se haya decidido.
+
+## Funciones futuras
+
+- [ ] Definir el alcance antes de añadir IA: por ejemplo, análisis de gastos, detección de anomalías o captura de movimientos en lenguaje natural.
+- [ ] Considerar internacionalización más allá del idioma actual.
+- [ ] Decidir cómo recalcular `next_execution` antes de permitir editar tipo, frecuencia o fecha inicial de una recurrencia.
+- [ ] Evaluar permitir cambiar el tipo de una regla de cartera; actualmente se elimina y recrea.
+- [ ] Decidir si agregar y agrupar notificaciones `RULE_MATCHED` para evitar ruido.
+
+Blockchain se descartó para este proyecto; si se explora, hacerlo por separado y con una necesidad concreta.
