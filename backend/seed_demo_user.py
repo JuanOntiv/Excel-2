@@ -213,7 +213,6 @@ def day_in_month(year, month, day):
 
 # Categorías PROPIAS del usuario (las globales se reutilizan tal cual).
 OWN_CATEGORIES = [
-    ("Mascotas", "expense"),
     ("Suscripciones", "expense"),
     ("Regalos", "both"),
     ("Café de especialidad", "expense"),
@@ -249,7 +248,6 @@ EXPENSE_TEMPLATES = [
     ("Tenis nuevos", "Vestimenta", (900, 3200)),
     ("Vuelo", "Viajes", (1800, 7500)),
     ("Hotel", "Viajes", (1200, 5000)),
-    ("Croquetas y veterinario", "Mascotas", (300, 2000)),
     ("Café de especialidad", "Café de especialidad", (60, 180)),
     ("Regalo de cumpleaños", "Regalos", (200, 1500)),
     ("Artículos de limpieza", "Vivienda", (120, 520)),
@@ -312,7 +310,7 @@ def seed(args):
     # ---- Preferencias por categoría (color propio + una oculta) ----
     # El color vive en user_category_preferences, no en la categoría: por eso
     # se puede pintar una GLOBAL sin afectar a los demás usuarios (gotcha #7).
-    colors = [("Comida", "#e07a5f"), ("Transporte", "#3d5a80"), ("Mascotas", "#8a5cf6")]
+    colors = [("Comida", "#e07a5f"), ("Transporte", "#3d5a80")]
     colored = 0
     for cat_name, color in colors:
         target = global_cats.get(cat_name) or own_cats.get(cat_name)
