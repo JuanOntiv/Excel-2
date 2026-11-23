@@ -18,6 +18,7 @@ from app.auth.jwt import (
 from app.auth.dependencies import get_current_user
 from app.utils.logs_decorator import log_action
 from app.models.logs import LogAction, LogLevel
+from app.services.security_events import client_ip, record_security_event
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
@@ -72,11 +73,16 @@ def login(
     el mismo correo se bloquean nuevos intentos con 429, con espera progresiva
     (ver `app/utils/rate_limit.py`). Otras cuentas no se ven afectadas.
     """
-    client_key = request.client.host if request.client else "unknown"
     limiter_key = _login_key(form_data.username)
 
     retry_after = login_rate_limiter.retry_after(limiter_key)
     if retry_after is not None:
+        record_security_event(
+            session,
+            action=LogAction.LOGIN,
+            detail=f"Login bloqueado por backoff para {form_data.username.strip().lower()!r}",
+            request=request,
+        )
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many login attempts. Please try again later.",
@@ -91,6 +97,13 @@ def login(
         # tambien correos inexistentes: si estos no contaran, recibir 401 en
         # lugar de 429 revelaria que correos estan registrados).
         login_rate_limiter.register_failure(limiter_key)
+        record_security_event(
+            session,
+            action=LogAction.LOGIN,
+            detail=f"Login fallido para {form_data.username.strip().lower()!r}",
+            user_id=user.id if user else None,
+            request=request,
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
@@ -102,14 +115,13 @@ def login(
     access_token = create_access_token(user.id)
     refresh_token = create_refresh_token(user.id, session)
 
-    log_entry_action = LogAction.LOGIN
     from app.models.logs import Log
     session.add(Log(
         user_id=user.id,
-        action=log_entry_action,
+        action=LogAction.LOGIN,
         level=LogLevel.INFO,
         table="users",
-        detail=f"Desde {client_key}",
+        detail=f"Desde {client_ip(request) or 'origen desconocido'}",
     ))
     session.commit()
 

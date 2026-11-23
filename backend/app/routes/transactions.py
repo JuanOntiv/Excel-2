@@ -4,7 +4,7 @@ from datetime import datetime, date
 from uuid import UUID
 from typing import List, Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 from openpyxl import Workbook
 from sqlmodel import Session, select
@@ -21,6 +21,7 @@ from app.utils.logs_decorator import log_action
 from app.services.wallet_assignment import assign_wallets_for_transaction
 from app.services.wallets import get_default_wallet
 from app.services.goals import evaluate_goal_completions
+from app.services.security_events import record_security_event
 
 router = APIRouter(prefix="/transactions", tags=["Transactions"])
 
@@ -150,6 +151,7 @@ def list_transactions(
 
 @router.get("/export")
 def export_transactions(
+    request: Request,
     session: Session = Depends(get_session),
     current_user: User = Depends(get_current_user),
     format: Literal["csv", "xlsx"] = "csv",
@@ -163,6 +165,18 @@ def export_transactions(
     sin paginar) a CSV o XLSX."""
     query = _build_transaction_query(current_user, session, type, category_id, wallet_id, start_date, end_date)
     transactions = session.exec(query.order_by(Transaction.date.desc())).all()
+
+    # Se audita cada export: es la via natural de exfiltracion si se filtra un
+    # token, y el unico endpoint que devuelve el historial entero de una. Un
+    # patron raro aqui (muchas descargas seguidas, IP desconocida) es
+    # exactamente lo que se quiere poder mirar despues.
+    record_security_event(
+        session,
+        action=LogAction.READ,
+        detail=f"Export de {len(transactions)} transacciones en formato {format}",
+        user_id=current_user.id,
+        request=request,
+    )
 
     category_ids = {t.category_id for t in transactions}
     categories = session.exec(select(Category).where(Category.id.in_(category_ids))).all() if category_ids else []

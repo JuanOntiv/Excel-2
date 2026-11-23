@@ -17,6 +17,12 @@ class NotificationType(str, Enum):
     GOAL_ACHIEVED = "GOAL_ACHIEVED"             # meta de ingreso/ahorro alcanzada, o presupuesto respetado al cerrar
     GOAL_EXCEEDED = "GOAL_EXCEEDED"             # limite de gasto rebasado
     GOAL_FAILED = "GOAL_FAILED"                # termino el periodo sin cumplir (ingreso/ahorro)
+    # Seguridad. No son eventos de dominio, pero comparten el mismo canal: si
+    # alguien te cambia la contrasena, la campana es el sitio donde lo veras.
+    # El registro tecnico equivalente va a `logs` con level=SECURITY.
+    SECURITY_PASSWORD_CHANGED = "SECURITY_PASSWORD_CHANGED"          # el propio usuario la cambio
+    SECURITY_ADMIN_PASSWORD_RESET = "SECURITY_ADMIN_PASSWORD_RESET"  # un admin se la restablecio
+    SECURITY_ACCOUNT_DEACTIVATED = "SECURITY_ACCOUNT_DEACTIVATED"    # un admin desactivo la cuenta
 
 
 class NotificationCreate(SQLModel):

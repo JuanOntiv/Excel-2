@@ -2,7 +2,7 @@ from datetime import datetime
 from uuid import UUID
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
@@ -15,6 +15,9 @@ from app.auth.dependencies_admin import get_current_admin
 from app.auth.jwt import revoke_all_user_tokens
 from app.utils.logs_decorator import log_action
 from app.services.wallets import create_default_wallet
+from app.models.notifications import NotificationType
+from app.services.notifications import create_notification
+from app.services.security_events import record_security_event
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
@@ -115,6 +118,7 @@ def update_my_profile(
 @router.post("/me/change-password", status_code=status.HTTP_200_OK)
 @log_action(action=LogAction.UPDATE, table="users", detail_fn=_own_password_detail)
 def change_my_password(
+    request: Request,
     body: ChangePasswordRequest,
     session: Session = Depends(get_session),
     current_user: User = Depends(get_current_user),
@@ -122,6 +126,13 @@ def change_my_password(
     """Cambia el password del usuario autenticado. Exige el password actual
     y verifica que coincida antes de aplicar el nuevo."""
     if not verify_password(body.current_password, current_user.password):
+        record_security_event(
+            session,
+            action=LogAction.UPDATE,
+            detail="Cambio de contrasena rechazado: contrasena actual incorrecta",
+            user_id=current_user.id,
+            request=request,
+        )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Current password is incorrect",
@@ -143,6 +154,23 @@ def change_my_password(
     # logout y redirige a /login tras el 200 (ver pages/Settings.tsx), asi que
     # el usuario no se queda con una sesion que empieza a fallar sola.
     revoke_all_user_tokens(current_user.id, session)
+    record_security_event(
+        session,
+        action=LogAction.UPDATE,
+        detail="Contrasena cambiada por el propio usuario",
+        user_id=current_user.id,
+        request=request,
+        commit=False,
+    )
+    create_notification(
+        session,
+        user_id=current_user.id,
+        type=NotificationType.SECURITY_PASSWORD_CHANGED,
+        title="Tu contraseña cambió",
+        message="Se cambió la contraseña de tu cuenta y se cerraron todas las sesiones. Si no fuiste tú, restablécela cuanto antes.",
+        entity_type="user",
+        entity_id=current_user.id,
+    )
     return {"message": "Password updated successfully"}
 
 
