@@ -61,7 +61,11 @@ class Settings:
     JWT_SECRET_KEY: str = os.getenv("JWT_SECRET_KEY", "")
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "15"))
-    REFRESH_TOKEN_EXPIRE_DAYS: int = int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "30"))
+    # 14 dias, no 30: el refresh token rota en cada uso, asi que la ventana
+    # larga solo servia para que un token robado y nunca usado siguiera
+    # siendo canjeable durante un mes. Acortarlo no cuesta nada al usuario
+    # activo (cada peticion renueva la ventana).
+    REFRESH_TOKEN_EXPIRE_DAYS: int = int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "14"))
 
     # --- Rate limiting de login ---
     # El bloqueo es POR CUENTA (el correo introducido), no por IP: detras de un
@@ -97,7 +101,6 @@ class Settings:
         r"^https://excel-2-[a-z0-9-]+\.vercel\.app$",
     )
 
-
     # --- Cuotas de peticiones (ver utils/quota.py y core/rate_limits.py) ---
     # A diferencia del backoff del login, esto cuenta peticiones CORRECTAS por
     # usuario y por tier, y solo se aplica a metodos de escritura (mas el
@@ -114,7 +117,6 @@ class Settings:
     RATE_LIMIT_SYSTEM: Quota = _parse_quota(os.getenv("RATE_LIMIT_SYSTEM"), "20/60")
     RATE_LIMIT_PUBLIC_REGISTER: Quota = _parse_quota(os.getenv("RATE_LIMIT_PUBLIC_REGISTER"), "3/3600")
 
-
     # --- Captcha (Cloudflare Turnstile) ---
     # Apagado por defecto para que dev, CI y cualquier arranque sin configurar
     # funcionen igual que antes. En produccion, encenderlo sin secret es un
@@ -126,7 +128,6 @@ class Settings:
     # cubre el credential stuffing distribuido (muchas cuentas, pocos intentos
     # en cada una) sin castigar a quien se equivoca una vez.
     CAPTCHA_LOGIN_FAILURE_THRESHOLD: int = int(os.getenv("CAPTCHA_LOGIN_FAILURE_THRESHOLD", "2"))
-
 
     # --- Limite de tamano del cuerpo de la peticion ---
     # Todos los bodies de esta API son objetos pequenos; no hay subida de

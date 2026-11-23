@@ -20,7 +20,7 @@ export default function Login() {
   const [searchParams] = useSearchParams();
   const sessionParam = searchParams.get("session");
   // Ojo con el texto: la sesión NO caduca por inactividad. Dura mientras el
-  // refresh token siga vivo (30 días) o hasta que algo lo revoque —cambio de
+  // refresh token siga vivo (14 días, REFRESH_TOKEN_EXPIRE_DAYS) o hasta que algo lo revoque —cambio de
   // contraseña, cierre en todos los dispositivos, baja de la cuenta—, así que
   // culpar a la inactividad sería mentir sobre lo que pasó.
   const sessionNotice =
