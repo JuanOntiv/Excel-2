@@ -54,12 +54,18 @@ def on_startup():
 
 
 app.include_router(auth.router)
+# El router publico de /users (solo el registro) va ANTES del autenticado:
+# Starlette resuelve por orden de registro, no por especificidad (gotcha #12).
+app.include_router(users.public_router)
 app.include_router(users.router)
 app.include_router(categories.router)
 app.include_router(wallets.router)
 app.include_router(wallet_rules.router)
 app.include_router(transactions.router)
 app.include_router(transactions_wallets.router)
+# Igual que con /users: el router de execute-pending se registra primero por
+# ser una ruta estatica bajo el mismo prefijo que /{trx_id}.
+app.include_router(recurring_transactions.system_router)
 app.include_router(recurring_transactions.router)
 app.include_router(logs.router)
 app.include_router(goals.router)

@@ -15,11 +15,24 @@ from app.auth.dependencies_admin import get_current_admin
 from app.auth.jwt import revoke_all_user_tokens
 from app.utils.logs_decorator import log_action
 from app.services.wallets import create_default_wallet
+from app.core.rate_limits import Tier, public_rate_limit, rate_limit
 from app.models.notifications import NotificationType
 from app.services.notifications import create_notification
 from app.services.security_events import record_security_event
 
-router = APIRouter(prefix="/users", tags=["Users"])
+# Cuota de escritura para TODO el router. La dependencia ignora GET/HEAD/OPTIONS
+# (ver core/rate_limits.py), asi que declararla aqui no toca ninguna lectura.
+router = APIRouter(prefix="/users", tags=["Users"], dependencies=[Depends(rate_limit(Tier.WRITE))])
+
+# El registro NO puede colgar del router de arriba: `rate_limit` depende de
+# get_current_user, y esta es la unica ruta de /users sin sesion. Va en un
+# router aparte con la cuota por IP. main.py lo incluye ANTES que `router`
+# (gotcha #12: rutas estaticas por delante de las dinamicas).
+public_router = APIRouter(
+    prefix="/users",
+    tags=["Users"],
+    dependencies=[Depends(public_rate_limit(Tier.PUBLIC))],
+)
 
 
 class ChangePasswordRequest(BaseModel):
@@ -46,7 +59,7 @@ def _reset_password_detail(result, kwargs):
     return f'Contraseña de "{user.name}"' if user else None
 
 
-@router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
+@public_router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
 @log_action(action=LogAction.CREATE, table="users")
 def register_user(
     user_data: UserCreate,
@@ -115,7 +128,7 @@ def update_my_profile(
     return current_user
 
 
-@router.post("/me/change-password", status_code=status.HTTP_200_OK)
+@router.post("/me/change-password", status_code=status.HTTP_200_OK, dependencies=[Depends(rate_limit(Tier.SENSITIVE))])
 @log_action(action=LogAction.UPDATE, table="users", detail_fn=_own_password_detail)
 def change_my_password(
     request: Request,
@@ -188,7 +201,7 @@ def logout_all_my_sessions(
     return {"message": "Logged out from all devices"}
 
 
-@router.delete("/me", status_code=status.HTTP_200_OK)
+@router.delete("/me", status_code=status.HTTP_200_OK, dependencies=[Depends(rate_limit(Tier.SENSITIVE))])
 @log_action(action=LogAction.DELETE, level=LogLevel.WARNING, table="users")
 def deactivate_my_account(
     session: Session = Depends(get_session),
@@ -239,7 +252,7 @@ def get_user_by_id_admin(
     return user
 
 
-@router.delete("/{user_id}/deactivate", status_code=status.HTTP_200_OK)
+@router.delete("/{user_id}/deactivate", status_code=status.HTTP_200_OK, dependencies=[Depends(rate_limit(Tier.SENSITIVE))])
 @log_action(action=LogAction.DELETE, level=LogLevel.WARNING, table="users")
 def deactivate_user_admin(
     user_id: UUID,
@@ -263,7 +276,7 @@ def deactivate_user_admin(
     return {"message": "User deactivated successfully", "user_id": str(user_id), "name": user.name}
 
 
-@router.post("/{user_id}/reactivate", status_code=status.HTTP_200_OK)
+@router.post("/{user_id}/reactivate", status_code=status.HTTP_200_OK, dependencies=[Depends(rate_limit(Tier.SENSITIVE))])
 @log_action(action=LogAction.UPDATE, table="users")
 def reactivate_user_admin(
     user_id: UUID,
@@ -283,7 +296,7 @@ def reactivate_user_admin(
     return {"message": "User reactivated successfully", "user_id": str(user_id), "name": user.name}
 
 
-@router.post("/{user_id}/reset-password", status_code=status.HTTP_200_OK)
+@router.post("/{user_id}/reset-password", status_code=status.HTTP_200_OK, dependencies=[Depends(rate_limit(Tier.SENSITIVE))])
 @log_action(action=LogAction.UPDATE, level=LogLevel.WARNING, table="users", detail_fn=_reset_password_detail)
 def reset_user_password_admin(
     user_id: UUID,
@@ -314,7 +327,7 @@ def reset_user_password_admin(
     return {"message": "Password reset successfully", "user_id": str(user_id)}
 
 
-@router.delete("/{user_id}/hard", status_code=status.HTTP_200_OK)
+@router.delete("/{user_id}/hard", status_code=status.HTTP_200_OK, dependencies=[Depends(rate_limit(Tier.SENSITIVE))])
 @log_action(action=LogAction.DELETE, level=LogLevel.ERROR, table="users")
 def hard_delete_user_admin(
     user_id: UUID,

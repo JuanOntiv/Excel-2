@@ -8,6 +8,8 @@ import { useTheme } from "../context/ThemeContext";
 import { validatePasswordStrength, getPasswordChecks } from "../utils/password";
 import { Logo, Wordmark } from "../components/brand/Logo";
 
+import { isRateLimited, rateLimitMessageFrom } from "../api/notify";
+
 export default function Register() {
   const { login } = useAuth();
   const { theme, toggleTheme } = useTheme();
@@ -45,7 +47,11 @@ export default function Register() {
       await login(mail, password);
       navigate("/dashboard");
     } catch (err: any) {
-      if (err?.response?.status === 400) {
+      if (isRateLimited(err)) {
+        // El registro está limitado por IP (3/hora por defecto). Sin este caso
+        // el usuario veía "no se pudo crear la cuenta" y volvía a intentarlo.
+        setError(rateLimitMessageFrom(err, "Demasiados registros desde esta conexión"));
+      } else if (err?.response?.status === 400) {
         setError("Ese correo ya está registrado.");
       } else {
         setError("No se pudo crear la cuenta. Intenta de nuevo.");

@@ -21,8 +21,11 @@ from app.models.logs import LogAction, LogLevel
 from app.auth.dependencies import get_current_user
 from app.utils.logs_decorator import log_action
 from app.services.wallet_assignment import recalculate_assignments_for_rule, remove_assignments_for_rule
+from app.core.rate_limits import Tier, rate_limit
 
-router = APIRouter(prefix="/wallet-rules", tags=["Wallet Rules"])
+# Cuota de escritura para TODO el router. La dependencia ignora GET/HEAD/OPTIONS
+# (ver core/rate_limits.py), asi que declararla aqui no toca ninguna lectura.
+router = APIRouter(prefix="/wallet-rules", tags=["Wallet Rules"], dependencies=[Depends(rate_limit(Tier.WRITE))])
 
 _RULE_TYPE_LABELS = {
     WalletRuleType.CATEGORY: "Categoría",

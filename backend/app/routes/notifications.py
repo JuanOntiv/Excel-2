@@ -9,8 +9,11 @@ from app.db.db import get_session
 from app.models.notifications import Notification, NotificationRead
 from app.models.users import User
 from app.auth.dependencies import get_current_user
+from app.core.rate_limits import Tier, rate_limit
 
-router = APIRouter(prefix="/notifications", tags=["Notifications"])
+# Cuota de escritura para TODO el router. La dependencia ignora GET/HEAD/OPTIONS
+# (ver core/rate_limits.py), asi que declararla aqui no toca ninguna lectura.
+router = APIRouter(prefix="/notifications", tags=["Notifications"], dependencies=[Depends(rate_limit(Tier.WRITE))])
 
 
 # No hay POST publico: las notificaciones las genera el backend via

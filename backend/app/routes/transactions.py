@@ -21,9 +21,12 @@ from app.utils.logs_decorator import log_action
 from app.services.wallet_assignment import assign_wallets_for_transaction
 from app.services.wallets import get_default_wallet
 from app.services.goals import evaluate_goal_completions
+from app.core.rate_limits import Tier, rate_limit
 from app.services.security_events import record_security_event
 
-router = APIRouter(prefix="/transactions", tags=["Transactions"])
+# Cuota de escritura para TODO el router. La dependencia ignora GET/HEAD/OPTIONS
+# (ver core/rate_limits.py), asi que declararla aqui no toca ninguna lectura.
+router = APIRouter(prefix="/transactions", tags=["Transactions"], dependencies=[Depends(rate_limit(Tier.WRITE))])
 
 
 def _validate_category_for_transaction(category: Category, transaction_type, current_user: User) -> None:
@@ -149,7 +152,10 @@ def list_transactions(
     return session.exec(query.offset(skip).limit(limit)).all()
 
 
-@router.get("/export")
+# El export devuelve TODAS las transacciones sin paginar: es el endpoint mas
+# caro y la via natural de exfiltracion si se filtra un token. Es un GET, asi
+# que hay que pedir explicitamente que cuente (count_safe_methods=True).
+@router.get("/export", dependencies=[Depends(rate_limit(Tier.EXPORT, count_safe_methods=True))])
 def export_transactions(
     request: Request,
     session: Session = Depends(get_session),

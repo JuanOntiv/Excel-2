@@ -6,12 +6,30 @@ desarrollo local (NUNCA usar estos defaults en produccion).
 import os
 from functools import lru_cache
 
+from app.utils.quota import Quota
+
 
 def _env_flag(name: str, default: bool) -> bool:
     raw = os.getenv(name)
     if raw is None:
         return default
     return raw.strip().lower() in ("1", "true", "yes", "on")
+
+
+def _parse_quota(raw: str | None, default: str) -> Quota:
+    """Lee una cuota en formato "limite/segundos" (ej. "120/60" = 120
+    peticiones por minuto). Si el valor es invalido se cae al default en vez
+    de tumbar el arranque: una variable mal escrita en Render no deberia
+    dejar la API abajo, y el default siempre es mas estricto que no limitar."""
+    for candidate in (raw, default):
+        if not candidate:
+            continue
+        try:
+            limit_s, _, window_s = candidate.strip().partition("/")
+            return Quota(limit=int(limit_s), window_seconds=int(window_s))
+        except (ValueError, TypeError):
+            continue
+    raise ValueError(f"Cuota por defecto invalida: {default!r}")
 
 
 class Settings:
@@ -78,6 +96,23 @@ class Settings:
         "CORS_ALLOWED_ORIGIN_REGEX",
         r"^https://excel-2-[a-z0-9-]+\.vercel\.app$",
     )
+
+
+    # --- Cuotas de peticiones (ver utils/quota.py y core/rate_limits.py) ---
+    # A diferencia del backoff del login, esto cuenta peticiones CORRECTAS por
+    # usuario y por tier, y solo se aplica a metodos de escritura (mas el
+    # export, que es GET pero devuelve todo el historial de una).
+    #
+    # Los defaults son deliberadamente holgados: 120 escrituras por minuto es
+    # unas 20 veces el pico de una persona usando la app. El objetivo es cortar
+    # scripts, no molestar a nadie. Se ajustan por variable de entorno, con
+    # formato "limite/segundos", sin tocar codigo.
+    RATE_LIMIT_ENABLED: bool = _env_flag("RATE_LIMIT_ENABLED", True)
+    RATE_LIMIT_WRITE: Quota = _parse_quota(os.getenv("RATE_LIMIT_WRITE"), "120/60")
+    RATE_LIMIT_SENSITIVE: Quota = _parse_quota(os.getenv("RATE_LIMIT_SENSITIVE"), "5/300")
+    RATE_LIMIT_EXPORT: Quota = _parse_quota(os.getenv("RATE_LIMIT_EXPORT"), "5/600")
+    RATE_LIMIT_SYSTEM: Quota = _parse_quota(os.getenv("RATE_LIMIT_SYSTEM"), "20/60")
+    RATE_LIMIT_PUBLIC_REGISTER: Quota = _parse_quota(os.getenv("RATE_LIMIT_PUBLIC_REGISTER"), "3/3600")
 
 
 @lru_cache

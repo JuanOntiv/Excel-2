@@ -25,8 +25,26 @@ from app.services.wallet_assignment import assign_wallets_for_transaction
 from app.services.notifications import create_notification
 from app.services.goals import evaluate_goal_completions, flag_expired_goals
 from app.models.notifications import NotificationType
+from app.core.rate_limits import Tier, rate_limit
 
-router = APIRouter(prefix="/recurring-transactions", tags=["Recurring Transactions"])
+# Cuota de escritura para todo el router (los GET no consumen, ver
+# core/rate_limits.py).
+router = APIRouter(
+    prefix="/recurring-transactions",
+    tags=["Recurring Transactions"],
+    dependencies=[Depends(rate_limit(Tier.WRITE))],
+)
+
+# execute-pending va en un router propio y SOLO en el tier SYSTEM. El frontend
+# lo dispara en cada login (AuthContext.login), asi que si compartiera el
+# bucket de escritura, abrir varias pestanas gastaria cuota sin que el usuario
+# haga nada: un DoS auto-infligido. Con bucket propio, agotarlo no impide
+# seguir usando la app.
+system_router = APIRouter(
+    prefix="/recurring-transactions",
+    tags=["Recurring Transactions"],
+    dependencies=[Depends(rate_limit(Tier.SYSTEM))],
+)
 
 
 def _execute_pending_detail(result, kwargs):
@@ -292,7 +310,7 @@ def execute_recurring_now(
     return trx
 
 
-@router.post("/execute-pending", status_code=200)
+@system_router.post("/execute-pending", status_code=200)
 @log_action(action=LogAction.CREATE, table="transactions", detail_fn=_execute_pending_detail)
 def execute_pending(
     session: Session = Depends(get_session),

@@ -7,6 +7,8 @@ import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import { Logo, Wordmark } from "../components/brand/Logo";
 
+import { isRateLimited, rateLimitMessageFrom } from "../api/notify";
+
 export default function Login() {
   const { login } = useAuth();
   const { theme, toggleTheme } = useTheme();
@@ -41,16 +43,11 @@ export default function Login() {
       await login(mail, password);
       navigate("/dashboard");
     } catch (err: any) {
-      if (err?.response?.status === 429) {
-        const retryAfter = Number(err.response.headers?.["retry-after"]);
-        const minutes = retryAfter ? Math.ceil(retryAfter / 60) : null;
+      if (isRateLimited(err)) {
         // El bloqueo es por cuenta y su duración crece con cada reincidencia,
         // así que el tiempo se toma siempre de Retry-After, no se asume fijo.
-        setError(
-          minutes
-            ? `Demasiados intentos fallidos para esta cuenta. Intenta de nuevo en ~${minutes} min.`
-            : "Demasiados intentos fallidos para esta cuenta. Intenta de nuevo más tarde."
-        );
+        // Los helpers de api/notify.ts son los mismos que usa el interceptor.
+        setError(rateLimitMessageFrom(err, "Demasiados intentos fallidos para esta cuenta"));
       } else {
         setError("Correo o contraseña incorrectos.");
       }

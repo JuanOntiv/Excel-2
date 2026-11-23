@@ -21,8 +21,11 @@ from app.models.logs import LogAction, LogLevel
 from app.auth.dependencies import get_current_user
 from app.utils.logs_decorator import log_action
 from app.services.goals import compute_goal_progress
+from app.core.rate_limits import Tier, rate_limit
 
-router = APIRouter(prefix="/goals", tags=["Goals"])
+# Cuota de escritura para TODO el router. La dependencia ignora GET/HEAD/OPTIONS
+# (ver core/rate_limits.py), asi que declararla aqui no toca ninguna lectura.
+router = APIRouter(prefix="/goals", tags=["Goals"], dependencies=[Depends(rate_limit(Tier.WRITE))])
 
 
 def _validate_wallet_ownership(wallet_id: UUID, current_user: User, session: Session) -> None:

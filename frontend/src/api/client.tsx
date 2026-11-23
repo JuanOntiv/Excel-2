@@ -1,5 +1,6 @@
 import axios from "axios";
 import type { TokenResponse } from "../types";
+import { notifyError, parseRetryAfter, rateLimitMessage } from "./notify";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -142,6 +143,15 @@ apiClient.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
     const status = error.response?.status;
+
+    // Antes de la salida temprana de abajo: sin esto, todo 429 fuera de
+    // Login.tsx acababa en el mensaje genérico de "algo falló" del formulario
+    // de turno, sin decir nunca que el problema era una cuota ni cuánto
+    // esperar. Se avisa Y se sigue rechazando, para que quien llamó pueda
+    // además reaccionar (deshabilitar un botón, mostrarlo en línea, etc.).
+    if (status === 429) {
+      notifyError(rateLimitMessage(parseRetryAfter(error)));
+    }
 
     if (status !== 401 || !originalRequest) return Promise.reject(error);
     if (sessionExpired) return Promise.reject(error); // loop stops here
