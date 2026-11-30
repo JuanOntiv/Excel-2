@@ -120,7 +120,10 @@ class Settings:
     RATE_LIMIT_EMAIL_VERIFICATION: Quota = _parse_quota(os.getenv("RATE_LIMIT_EMAIL_VERIFICATION"), "10/600")
 
     # --- Verificación de correo ---
+    EMAIL_PROVIDER: str = os.getenv("EMAIL_PROVIDER", "outbox").strip().lower()
     EMAIL_TEST_OUTBOX: str = os.getenv("EMAIL_TEST_OUTBOX", "")
+    EMAIL_FROM: str = os.getenv("EMAIL_FROM", "").strip()
+    RESEND_API_KEY: str = os.getenv("RESEND_API_KEY", "").strip()
     EMAIL_VERIFICATION_FRONTEND_ORIGIN: str = os.getenv(
         "EMAIL_VERIFICATION_FRONTEND_ORIGIN", "http://localhost:3000"
     )

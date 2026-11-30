@@ -186,6 +186,8 @@ def admin_headers(admin, login):
 
 @pytest.fixture
 def verification_outbox(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "EMAIL_PROVIDER", "outbox")
+    monkeypatch.setattr(settings, "IS_PRODUCTION", False)
     monkeypatch.setattr(settings, "EMAIL_TEST_OUTBOX", str(tmp_path))
     monkeypatch.setattr(settings, "EMAIL_VERIFICATION_FRONTEND_ORIGIN", "https://finanzas.test")
 
