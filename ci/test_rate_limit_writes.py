@@ -133,3 +133,22 @@ def test_nothing_is_limited_when_disabled(client, make_user, login):
 
     for i in range(15):
         assert _new_category(client, headers, f"Cat {i}").status_code == 201
+
+
+def test_retry_after_is_exposed_to_allowed_cors_origin(client, make_user, login, rate_limits_on):
+    rate_limits_on(Tier.WRITE, limit=1, window_seconds=60)
+    make_user(mail="cors@test.com", password="Secret123")
+    headers = {**login("cors@test.com", "Secret123"), "Origin": "http://localhost:3000"}
+
+    assert _new_category(client, headers, "First").status_code == 201
+    response = _new_category(client, headers, "Second")
+    assert response.status_code == 429
+    assert int(response.headers["Retry-After"]) > 0
+    assert response.headers["Access-Control-Allow-Origin"] == headers["Origin"]
+    exposed = response.headers["Access-Control-Expose-Headers"].lower().split(",")
+    assert "retry-after" in [header.strip() for header in exposed]
+
+    headers["Origin"] = "https://untrusted.example"
+    response = _new_category(client, headers, "Third")
+    assert response.status_code == 429
+    assert "Access-Control-Allow-Origin" not in response.headers
