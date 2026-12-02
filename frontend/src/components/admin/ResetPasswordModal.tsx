@@ -1,9 +1,10 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
+import { isAxiosError } from "axios";
 import { X } from "lucide-react";
 import { resetUserPassword } from "../../api/admin";
 import { validatePasswordStrength, PASSWORD_REQUIREMENTS, MIN_PASSWORD_LENGTH } from "../../utils/password";
-import { useConfirm } from "../../context/ConfirmContext";
+import { useConfirm } from "../../context/ConfirmContextValue";
 import { isRateLimited, rateLimitMessageFrom } from "../../api/notify";
 import type { User } from "../../types";
 
@@ -54,12 +55,12 @@ export function ResetPasswordModal({ user, onClose, onDone }: Props) {
       await resetUserPassword(user.id, newPassword, adminPassword);
       onDone();
       onClose();
-    } catch (err: any) {
-      const detail = err?.response?.data?.detail;
+    } catch (err) {
+      const detail = isAxiosError(err) ? err.response?.data?.detail : undefined;
       if (isRateLimited(err)) {
         // Las acciones de admin van en el tier SENSITIVE, mucho mas estrecho.
         setError(rateLimitMessageFrom(err, "Demasiadas acciones seguidas"));
-      } else if (err?.response?.status === 400) {
+      } else if (isAxiosError(err) && err.response?.status === 400) {
         setError(
           detail === "Current password is incorrect"
             ? "Tu contraseña de administrador es incorrecta."

@@ -10,7 +10,7 @@ import {
   XCircle,
   CheckCheck,
 } from "lucide-react";
-import { useNotifications } from "../../context/NotificationContext";
+import { useNotifications } from "../../context/NotificationContextValue";
 import type { AppNotification, NotificationType } from "../../types";
 
 // Icono + color de acento por tipo de notificación (tokens semánticos).
@@ -68,10 +68,7 @@ export function NotificationBell({ align = "right" }: { align?: "right" | "left"
   // hueco a la derecha. Medimos el botón y desplazamos el panel lo justo para
   // que quepa, en vez de fijar un offset por breakpoint.
   useLayoutEffect(() => {
-    if (!open) {
-      setShift(0);
-      return;
-    }
+    if (!open) return;
     function reposition() {
       const anchor = ref.current?.getBoundingClientRect();
       if (!anchor) return;

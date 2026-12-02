@@ -8,8 +8,8 @@ import { RecurringTable } from "../components/recurring/RecurringTable";
 import { RecurringFormModal } from "../components/recurring/RecurringFormModal";
 import { PendingConfirmationBanner } from "../components/recurring/PendingConfirmationBanner";
 import { NotificationBell } from "../components/notifications/NotificationBell";
-import { useConfirm } from "../context/ConfirmContext";
-import { useToast } from "../context/ToastContext";
+import { useConfirm } from "../context/ConfirmContextValue";
+import { useToast } from "../context/ToastContextValue";
 import type { RecurringTransaction } from "../types";
 
 export default function Recurring() {

@@ -3,10 +3,10 @@ import type { FormEvent } from "react";
 import { isAxiosError } from "axios";
 import { useNavigate } from "react-router-dom";
 import { Check, X, Sun, Moon, ShieldCheck } from "lucide-react";
-import { useAuth } from "../context/AuthContext";
-import { useTheme } from "../context/ThemeContext";
-import { useConfirm } from "../context/ConfirmContext";
-import { useToast } from "../context/ToastContext";
+import { useAuth } from "../context/AuthContextValue";
+import { useTheme } from "../context/ThemeContextValue";
+import { useConfirm } from "../context/ConfirmContextValue";
+import { useToast } from "../context/ToastContextValue";
 import { updateProfile, deactivateAccount, changePassword, logoutAllDevices } from "../api/users";
 import { NotificationBell } from "../components/notifications/NotificationBell";
 import { validatePasswordStrength, getPasswordChecks, PASSWORD_REQUIREMENTS, MIN_PASSWORD_LENGTH } from "../utils/password";
@@ -47,8 +47,8 @@ export default function Settings() {
       await updateProfile({ name, mail });
       await refreshUser();
       toast.success("Perfil actualizado.");
-    } catch (err: any) {
-      if (err?.response?.status === 400) {
+    } catch (err) {
+      if (isAxiosError(err) && err.response?.status === 400) {
         setProfileError("Ese correo ya está en uso.");
       } else {
         setProfileError("No se pudo actualizar el perfil.");
@@ -85,13 +85,13 @@ export default function Settings() {
       // explicación. El aviso se muestra ya en /login.
       await logout();
       navigate("/login?session=password_changed");
-    } catch (err: any) {
-      const detail = err?.response?.data?.detail;
+    } catch (err) {
+      const detail = isAxiosError(err) ? err.response?.data?.detail : undefined;
       if (isRateLimited(err)) {
         // Los cambios de contraseña van en el tier SENSITIVE (5 cada 5 min por
         // defecto), mucho más estrecho que el resto de escrituras.
         setPasswordError(rateLimitMessageFrom(err, "Demasiados intentos"));
-      } else if (err?.response?.status === 400) {
+      } else if (isAxiosError(err) && err.response?.status === 400) {
         // El 400 tanto puede ser "la actual no coincide" como una política de
         // contraseña incumplida (común, o contiene tu nombre/correo). El
         // backend manda el motivo; asumir siempre lo primero era engañoso.

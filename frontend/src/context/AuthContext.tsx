@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import type { ReactNode } from "react";
 import { apiClient, resetSessionExpired } from "../api/client";
 import { executePending } from "../api/recurring";
@@ -10,7 +10,7 @@ import { useGoalsStore } from "../store/goalsStore";
 import { useRecurringStore } from "../store/recurringStore";
 import type { User } from "../types";
 
-interface AuthContextType {
+export interface AuthContextType {
   user: User | null;
   isLoading: boolean;
   login: (mail: string, password: string, captchaToken?: string | null) => Promise<void>;
@@ -18,7 +18,7 @@ interface AuthContextType {
   refreshUser: () => Promise<void>;
 }
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+import { AuthContext } from "./AuthContextValue";
 
 /**
  * execute-pending puede crear transacciones reales (y avanzar next_execution)
@@ -45,14 +45,12 @@ async function syncStoresAfterPendingExecution() {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(() => Boolean(localStorage.getItem("access_token")));
 
   useEffect(() => {
     const token = localStorage.getItem("access_token");
     if (token) {
       fetchCurrentUser();
-    } else {
-      setIsLoading(false);
     }
   }, []);
 
@@ -112,10 +110,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuth() {
-  const context = useContext(AuthContext);
-  if (!context) throw new Error("useAuth debe usarse dentro de AuthProvider");
-  return context;
 }

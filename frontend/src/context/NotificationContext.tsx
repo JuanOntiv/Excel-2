@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import type { ReactNode } from "react";
 import {
   listNotifications,
@@ -8,7 +8,7 @@ import {
 } from "../api/notifications";
 import type { AppNotification } from "../types";
 
-interface NotificationContextType {
+export interface NotificationContextType {
   notifications: AppNotification[];
   unreadCount: number;
   isLoading: boolean;
@@ -18,7 +18,7 @@ interface NotificationContextType {
   remove: (id: string) => Promise<void>;
 }
 
-const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
+import { NotificationContext } from "./NotificationContextValue";
 
 // Cada cuánto se vuelve a consultar el backend. Las notificaciones de dominio
 // se generan en el servidor (login, escritura de transacciones), así que un
@@ -47,6 +47,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    // La guarda de solicitudes usa una ref; el estado cambia al completar la petición.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     refresh();
     const timer = window.setInterval(refresh, POLL_INTERVAL);
     const onFocus = () => refresh();
@@ -96,10 +98,4 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       {children}
     </NotificationContext.Provider>
   );
-}
-
-export function useNotifications() {
-  const context = useContext(NotificationContext);
-  if (!context) throw new Error("useNotifications debe usarse dentro de NotificationProvider");
-  return context;
 }

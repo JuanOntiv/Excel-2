@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { ArrowUpCircle, ArrowDownCircle, Repeat, Wallet, Target, Tag, Moon, Sun } from "lucide-react";
-import { useTheme } from "../context/ThemeContext";
+import { useTheme } from "../context/ThemeContextValue";
 import { Logo, Wordmark } from "../components/brand/Logo";
 import { APP_NAME } from "../brand";
 

@@ -6,8 +6,8 @@ import { useWallets } from "../hooks/useWallets";
 import { useCategories } from "../hooks/useCategories";
 import { GoalFormModal } from "../components/goals/GoalFormModal";
 import { NotificationBell } from "../components/notifications/NotificationBell";
-import { useConfirm } from "../context/ConfirmContext";
-import { useToast } from "../context/ToastContext";
+import { useConfirm } from "../context/ConfirmContextValue";
+import { useToast } from "../context/ToastContextValue";
 import { formatCurrency } from "../utils/date";
 import type { Goal, GoalProgress, GoalType, GoalStatus } from "../types";
 

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import type { FormEvent } from "react";
 import { X } from "lucide-react";
 import type { Transaction, Category, TransactionType, Wallet } from "../../types";
@@ -27,7 +27,7 @@ export function TransactionFormModal({ type, categories, wallets, defaultWalletI
   const [description, setDescription] = useState(transaction?.description ?? "");
   const [amount, setAmount] = useState(transaction?.amount?.toString() ?? "");
   const [date, setDate] = useState(transaction?.date ? transaction.date.split("T")[0] : new Date().toISOString().split("T")[0]);
-  const [categoryId, setCategoryId] = useState(transaction?.category_id ?? "");
+  const [selectedCategoryId, setCategoryId] = useState(transaction?.category_id ?? "");
   // Al editar manda la cartera real de la transacción; al crear, la del contexto.
   const [walletId, setWalletId] = useState<string>(
     transaction ? transaction.wallet_id ?? "" : defaultWalletId ?? ""
@@ -41,11 +41,10 @@ export function TransactionFormModal({ type, categories, wallets, defaultWalletI
   // del backend prohíbe (ver services/wallet_assignment.py).
   const assignableWallets = wallets.filter((w) => !w.is_default);
 
-  useEffect(() => {
-    if (!categoryId && relevantCategories.length > 0) {
-      setCategoryId(relevantCategories[0].id);
-    }
-  }, [relevantCategories, categoryId]);
+  if (!selectedCategoryId && relevantCategories.length > 0) {
+    setCategoryId(relevantCategories[0].id);
+  }
+  const categoryId = selectedCategoryId || relevantCategories[0]?.id || "";
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();

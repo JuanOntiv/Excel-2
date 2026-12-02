@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import type { FormEvent } from "react";
 import { X } from "lucide-react";
 import { useCategories } from "../../hooks/useCategories";
@@ -23,7 +23,7 @@ const ruleTypeLabels: Record<WalletRuleType, string> = {
 export function WalletRuleFormModal({ rule, onClose, onSubmit }: Props) {
   const { categories } = useCategories(false);
   const [ruleType, setRuleType] = useState<WalletRuleType>(rule?.rule_type ?? "Category");
-  const [categoryId, setCategoryId] = useState(rule?.category_id ?? "");
+  const [selectedCategoryId, setCategoryId] = useState(rule?.category_id ?? "");
   const [transactionType, setTransactionType] = useState<TransactionType>(rule?.transaction_type ?? "expense");
   const [keyword, setKeyword] = useState(rule?.keyword ?? "");
   const [dateFrom, setDateFrom] = useState(rule?.date_from ?? "");
@@ -33,9 +33,10 @@ export function WalletRuleFormModal({ rule, onClose, onSubmit }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  useEffect(() => {
-    if (!categoryId && categories.length > 0) setCategoryId(categories[0].id);
-  }, [categories, categoryId]);
+  if (!selectedCategoryId && categories.length > 0) {
+    setCategoryId(categories[0].id);
+  }
+  const categoryId = selectedCategoryId || categories[0]?.id || "";
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();

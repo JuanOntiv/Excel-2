@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Check, X, Moon, Sun } from "lucide-react";
 import { isAxiosError } from "axios";
 import { confirmRegistration, registerRequest, resendVerification } from "../api/auth";
-import { useTheme } from "../context/ThemeContext";
+import { useTheme } from "../context/ThemeContextValue";
 import { validatePasswordStrength, getPasswordChecks, MIN_PASSWORD_LENGTH } from "../utils/password";
 import { Logo, Wordmark } from "../components/brand/Logo";
 import { CaptchaWidget } from "../components/CaptchaWidget";

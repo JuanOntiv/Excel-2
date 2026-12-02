@@ -11,7 +11,7 @@ import { APP_NAME } from "../../brand";
  * Para cambiar el logo: reemplaza src/components/brand/logo.png (o ajusta el import
  * si cambias de extensión). El resto de la app usa <Logo />, nunca esta constante.
  */
-export const LOGO_SRC = logoUrl;
+const LOGO_SRC = logoUrl;
 
 type LogoProps = {
   /** Lado del cuadro en px (el logo es cuadrado en todos los usos actuales). */

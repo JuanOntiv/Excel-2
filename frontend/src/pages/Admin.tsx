@@ -3,9 +3,9 @@ import { KeyRound, UserX, UserCheck, ShieldCheck } from "lucide-react";
 import { listUsers, deactivateUser, reactivateUser } from "../api/admin";
 import { ResetPasswordModal } from "../components/admin/ResetPasswordModal";
 import { NotificationBell } from "../components/notifications/NotificationBell";
-import { useAuth } from "../context/AuthContext";
-import { useConfirm } from "../context/ConfirmContext";
-import { useToast } from "../context/ToastContext";
+import { useAuth } from "../context/AuthContextValue";
+import { useConfirm } from "../context/ConfirmContextValue";
+import { useToast } from "../context/ToastContextValue";
 import type { User } from "../types";
 
 export default function Admin() {
@@ -19,7 +19,6 @@ export default function Admin() {
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setIsLoading(true);
     try {
       setUsers(await listUsers(includeInactive));
     } finally {
@@ -36,6 +35,7 @@ export default function Admin() {
     setBusyId(u.id);
     try {
       await deactivateUser(u.id);
+      setIsLoading(true);
       await load();
       toast.success(`Cuenta de ${u.name} desactivada.`);
     } catch {
@@ -53,6 +53,7 @@ export default function Admin() {
     setBusyId(u.id);
     try {
       await reactivateUser(u.id);
+      setIsLoading(true);
       await load();
       toast.success(`Cuenta de ${u.name} reactivada.`);
     } catch {
@@ -78,7 +79,7 @@ export default function Admin() {
             <input
               type="checkbox"
               checked={includeInactive}
-              onChange={(e) => setIncludeInactive(e.target.checked)}
+              onChange={(e) => { setIsLoading(true); setIncludeInactive(e.target.checked); }}
               className="accent-accent"
             />
             Mostrar inactivos

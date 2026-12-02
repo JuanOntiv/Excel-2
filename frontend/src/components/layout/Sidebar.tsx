@@ -17,8 +17,8 @@ import {
   Tag,
   History,
 } from "lucide-react";
-import { useTheme } from "../../context/ThemeContext";
-import { useAuth } from "../../context/AuthContext";
+import { useTheme } from "../../context/ThemeContextValue";
+import { useAuth } from "../../context/AuthContextValue";
 import { Logo, Wordmark } from "../brand/Logo";
 
 interface SidebarProps {

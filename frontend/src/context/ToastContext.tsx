@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useMemo } from "react";
 import type { ReactNode } from "react";
 
 export type ToastType = "success" | "error" | "info";
@@ -9,7 +9,7 @@ export interface Toast {
   message: string;
 }
 
-interface ToastContextType {
+export interface ToastContextType {
   toasts: Toast[];
   dismiss: (id: number) => void;
   toast: {
@@ -19,7 +19,7 @@ interface ToastContextType {
   };
 }
 
-const ToastContext = createContext<ToastContextType | undefined>(undefined);
+import { ToastContext } from "./ToastContextValue";
 
 // Cuánto vive un toast en pantalla antes de auto-cerrarse. Es opcional por
 // mensaje: 4 s sobra para "Guardado", pero se queda corto para un "espera 15
@@ -45,21 +45,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 
   // `toast` es estable entre renders para poder usarse en deps sin re-disparar efectos.
-  const toast = useRef({
+  const toast = useMemo(() => ({
     success: (message: string, duration?: number) => push("success", message, duration),
     error: (message: string, duration?: number) => push("error", message, duration),
     info: (message: string, duration?: number) => push("info", message, duration),
-  }).current;
+  }), [push]);
 
   return (
     <ToastContext.Provider value={{ toasts, dismiss, toast }}>
       {children}
     </ToastContext.Provider>
   );
-}
-
-export function useToast() {
-  const context = useContext(ToastContext);
-  if (!context) throw new Error("useToast debe usarse dentro de ToastProvider");
-  return context;
 }

@@ -1,7 +1,7 @@
-import { createContext, useCallback, useContext, useState } from "react";
+import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
 
-interface ConfirmOptions {
+export interface ConfirmOptions {
   title?: string;
   message: string;
   confirmLabel?: string;
@@ -9,13 +9,13 @@ interface ConfirmOptions {
   tone?: "default" | "danger";
 }
 
-interface PendingConfirm extends ConfirmOptions {
+export interface PendingConfirm extends ConfirmOptions {
   resolve: (value: boolean) => void;
 }
 
-type ConfirmContextType = (options: ConfirmOptions | string) => Promise<boolean>;
+export type ConfirmContextType = (options: ConfirmOptions | string) => Promise<boolean>;
 
-const ConfirmContext = createContext<ConfirmContextType | undefined>(undefined);
+import { ConfirmContext } from "./ConfirmContextValue";
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<PendingConfirm | null>(null);
@@ -66,10 +66,4 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       )}
     </ConfirmContext.Provider>
   );
-}
-
-export function useConfirm(): ConfirmContextType {
-  const context = useContext(ConfirmContext);
-  if (!context) throw new Error("useConfirm debe usarse dentro de ConfirmProvider");
-  return context;
 }

@@ -6,7 +6,7 @@ import { ThemeProvider } from "./context/ThemeContext";
 import { ToastProvider } from "./context/ToastContext";
 import { ConfirmProvider } from "./context/ConfirmContext";
 import { Toaster } from "./components/ui/Toaster";
-import { useToast } from "./context/ToastContext";
+import { useToast } from "./context/ToastContextValue";
 import { setErrorNotifier } from "./api/notify";
 import { ProtectedRoute } from "./routes/ProtectedRoute";
 import { PublicOnlyRoute } from "./routes/PublicOnlyRoute";

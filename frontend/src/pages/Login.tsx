@@ -1,10 +1,11 @@
 
+import { isAxiosError } from "axios";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Moon, Sun } from "lucide-react";
-import { useAuth } from "../context/AuthContext";
-import { useTheme } from "../context/ThemeContext";
+import { useAuth } from "../context/AuthContextValue";
+import { useTheme } from "../context/ThemeContextValue";
 import { Logo, Wordmark } from "../components/brand/Logo";
 import { CaptchaWidget } from "../components/CaptchaWidget";
 import { captchaConfigured } from "../api/captcha";
@@ -53,13 +54,13 @@ export default function Login() {
     try {
       await login(mail, password, captchaToken);
       navigate("/dashboard");
-    } catch (err: any) {
+    } catch (err) {
       if (isRateLimited(err)) {
         // El bloqueo es por cuenta y su duración crece con cada reincidencia,
         // así que el tiempo se toma siempre de Retry-After, no se asume fijo.
         // Los helpers de api/notify.ts son los mismos que usa el interceptor.
         setError(rateLimitMessageFrom(err, "Demasiados intentos fallidos para esta cuenta"));
-      } else if (err?.response?.status === 403) {
+      } else if (isAxiosError(err) && err.response?.status === 403) {
         setError("No se pudo verificar que eres una persona. Reintenta la verificación.");
       } else {
         setError("Correo o contraseña incorrectos.");
@@ -68,7 +69,7 @@ export default function Login() {
       // exponer un endpoint aparte: menos superficie, y un endpoint tendría
       // que responder igual para correos inexistentes para no filtrar cuáles
       // están registrados.
-      if (err?.response?.data?.captcha_required) setCaptchaRequired(true);
+      if (isAxiosError(err) && err.response?.data?.captcha_required) setCaptchaRequired(true);
       // Token de un solo uso: gastado el intento, hay que pedir otro.
       setCaptchaToken(null);
       setCaptchaResetSignal((n) => n + 1);

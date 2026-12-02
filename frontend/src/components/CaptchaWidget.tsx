@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { useTheme } from "../context/ThemeContext";
+import { useTheme } from "../context/ThemeContextValue";
 import { TURNSTILE_SITE_KEY, captchaConfigured } from "../api/captcha";
 
 /**

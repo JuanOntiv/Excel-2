@@ -8,7 +8,7 @@ import {
   Tag,
   ShieldCheck,
 } from "lucide-react";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/AuthContextValue";
 import { Logo } from "../brand/Logo";
 
 const navItems = [
