@@ -166,9 +166,7 @@ export function TransactionsView({ type }: { type: TransactionType }) {
 
   return (
     <div>
-      {/* flex-wrap + etiquetas que se ocultan en móvil: con el título, la
-          campana, "Exportar" y el CTA en una sola fila, a 375px el botón
-          principal quedaba cortado fuera de pantalla. */}
+      {/* Los controles pasan a otra fila si no caben junto al título. */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-4">
         <h1 className="text-xl sm:text-2xl font-semibold text-ink-light dark:text-ink-dark">{config.label}</h1>
         <div className="flex items-center gap-2 shrink-0">
@@ -205,7 +203,7 @@ export function TransactionsView({ type }: { type: TransactionType }) {
           </div>
           <button onClick={openCreateModal} className="flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg bg-accent text-white font-medium hover:opacity-90 whitespace-nowrap">
             <Plus size={18} className="shrink-0" />
-            Nuevo <span className="hidden sm:inline">{config.singular}</span>
+            Nuevo {config.singular}
           </button>
         </div>
       </div>
