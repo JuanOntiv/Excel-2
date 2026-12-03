@@ -274,7 +274,14 @@ def logout_all_my_sessions(
     la sesion en cualquier otro dispositivo/navegador. El access token
     de la sesion actual sigue siendo valido hasta que expire por si solo
     (es stateless), pero ya no podra renovarse via refresh."""
-    revoke_all_user_tokens(current_user.id, session)
+    revoke_all_user_tokens(current_user.id, session, commit=False)
+    create_notification(
+        session, user_id=current_user.id, type=NotificationType.SECURITY_SESSIONS_CLOSED,
+        title="Se cerraron tus sesiones",
+        message="Se solicitó cerrar todas las sesiones de tu cuenta. Si no fuiste tú, cambia tu contraseña.",
+        entity_type="user", entity_id=current_user.id, commit=False,
+    )
+    session.commit()
     return {"message": "Logged out from all devices"}
 
 
@@ -413,9 +420,17 @@ def reactivate_user_admin(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
+    was_inactive = not user.is_active
     user.is_active = True
     user.updated_at = datetime.now()
     session.add(user)
+    if was_inactive:
+        create_notification(
+            session, user_id=user.id, type=NotificationType.SECURITY_ACCOUNT_REACTIVATED,
+            title="Tu cuenta fue reactivada",
+            message="Un administrador reactivó tu cuenta. Si no lo esperabas, contacta con soporte.",
+            entity_type="user", entity_id=user.id, commit=False,
+        )
     session.commit()
     return {"message": "User reactivated successfully", "user_id": str(user_id), "name": user.name}
 

@@ -81,6 +81,7 @@ from app.models.logs import (
 from app.models.refresh_tokens import RefreshToken, RefreshTokenRead
 from app.models.notifications import (
     Notification,
+    RecurringFailureNotice,
     NotificationType,
     NotificationCreate,
     NotificationRead,

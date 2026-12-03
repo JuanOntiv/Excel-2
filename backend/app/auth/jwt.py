@@ -112,7 +112,7 @@ def revoke_refresh_token(raw_token: str, session: Session) -> bool:
     return True
 
 
-def revoke_all_user_tokens(user_id: UUID, session: Session) -> None:
+def revoke_all_user_tokens(user_id: UUID, session: Session, *, commit: bool = True) -> None:
     """Revoca todos los refresh tokens activos de un usuario (logout de
     todos los dispositivos)."""
     tokens = session.exec(
@@ -124,4 +124,5 @@ def revoke_all_user_tokens(user_id: UUID, session: Session) -> None:
     for t in tokens:
         t.revoked = True
         session.add(t)
-    session.commit()
+    if commit:
+        session.commit()

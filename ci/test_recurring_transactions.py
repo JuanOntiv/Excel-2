@@ -70,7 +70,7 @@ def test_execute_pending_isolates_flush_failure_and_can_retry(client, db_session
     ).where(RecurringTransaction.user_id == user_id)
 
     try:
-        for expected_count in (2, 0):
+        for attempt, expected_count in enumerate((2, 0, 0)):
             response = client.post("/recurring-transactions/execute-pending", headers=headers)
             assert response.status_code == 200, response.text
             result = response.json()
@@ -79,6 +79,16 @@ def test_execute_pending_isolates_flush_failure_and_can_retry(client, db_session
             assert len(result["errors"]) == 1
             assert result["errors"][0]["id"] == recurring_ids["Fallida"]
             assert "reject_failed_execution" in result["errors"][0]["error"]
+            notices = [n for n in client.get("/notifications/", headers=headers).json()
+                       if n["type"] == "RECURRING_FAILED"]
+            if attempt < 2:
+                assert len(notices) == 1
+                if attempt == 0:
+                    assert client.post(f"/notifications/{notices[0]['id']}/read", headers=headers).status_code == 200
+                else:
+                    assert client.delete(f"/notifications/{notices[0]['id']}", headers=headers).status_code == 200
+            else:
+                assert notices == []
 
             movements = db_session.exec(movements_query).all()
             assert [(name, due) for name, due, _ in movements] == [
@@ -94,6 +104,13 @@ def test_execute_pending_isolates_flush_failure_and_can_retry(client, db_session
                 "Fallida": (schedule["Fallida"], None),
                 "Última": (schedule["Última"] + timedelta(weeks=1), schedule["Última"]),
             }
+        db_session.execute(text("UPDATE recurring_transactions SET next_execution = :due WHERE id = :id"),
+                           {"due": today, "id": UUID(recurring_ids["Fallida"])})
+        db_session.commit()
+        assert client.post("/recurring-transactions/execute-pending", headers=headers).json()["executed"] == 0
+        notices = [n for n in client.get("/notifications/", headers=headers).json()
+                   if n["type"] == "RECURRING_FAILED"]
+        assert len(notices) == 1 and today.strftime("%d/%m/%Y") in notices[0]["message"]
     finally:
         db_session.rollback()
         db_session.execute(text("ALTER TABLE recurring_transactions DROP CONSTRAINT reject_failed_execution"))

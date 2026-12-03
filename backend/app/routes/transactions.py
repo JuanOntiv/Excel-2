@@ -16,6 +16,8 @@ from app.models.users import User
 from app.models.categories import Category, CategoryType
 from app.models.wallets import Wallet
 from app.models.logs import LogAction, LogLevel
+from app.models.notifications import NotificationType
+from app.services.notifications import notify_transaction
 from app.auth.dependencies import get_current_user
 from app.utils.logs_decorator import log_action
 from app.services.wallet_assignment import assign_wallets_for_transaction
@@ -71,12 +73,14 @@ def create_transaction(
         category_id=trx_in.category_id,
     )
     session.add(new_trx)
-    session.commit()
-    session.refresh(new_trx)
+    session.flush()
 
     # Resuelve la asignacion manual (si vino wallet_id) + evalua las
     # wallet_rules activas del usuario contra esta transaccion nueva.
-    assign_wallets_for_transaction(new_trx, session, manual_wallet_id=trx_in.wallet_id)
+    assign_wallets_for_transaction(new_trx, session, manual_wallet_id=trx_in.wallet_id, commit=False)
+    notify_transaction(session, new_trx, NotificationType.TRANSACTION_CREATED, "Movimiento creado")
+    session.commit()
+    session.refresh(new_trx)
 
     return new_trx
 
@@ -304,12 +308,12 @@ def update_transaction(
     if manual_wallet_id:
         _validate_wallet_ownership(manual_wallet_id, current_user, session)
 
+    changed = any(getattr(trx, key) != value for key, value in update_data.items())
+    changed = changed or (wallet_id_provided and trx.wallet_id != manual_wallet_id)
     for key, value in update_data.items():
         setattr(trx, key, value)
     trx.updated_at = datetime.now()
     session.add(trx)
-    session.commit()
-    session.refresh(trx)
 
     # Si la transaccion cambio (categoria, monto, fecha, tipo, nombre,
     # descripcion), hay que recalcular las asignaciones por regla.
@@ -319,7 +323,14 @@ def update_transaction(
         session,
         manual_wallet_id=manual_wallet_id,
         update_manual=wallet_id_provided,
+        commit=False,
     )
+    if changed:
+        kind = NotificationType.TRANSACTION_DELETED if not trx.is_active else NotificationType.TRANSACTION_UPDATED
+        title = "Movimiento eliminado" if not trx.is_active else "Movimiento editado"
+        notify_transaction(session, trx, kind, title)
+    session.commit()
+    session.refresh(trx)
 
     return trx
 
@@ -337,5 +348,6 @@ def deactivate_transaction(
     trx.is_active = False
     trx.updated_at = datetime.now()
     session.add(trx)
+    notify_transaction(session, trx, NotificationType.TRANSACTION_DELETED, "Movimiento eliminado")
     session.commit()
     return {"message": "Transaction deactivated", "name": trx.name}

@@ -20,7 +20,7 @@ from app.models.logs import LogAction, LogLevel
 from app.auth.dependencies import get_current_user
 from app.utils.logs_decorator import log_action, SKIP_LOG
 from app.services.recurring_transactions import execute_due_recurring, execute_one
-from app.services.notifications import create_notification
+from app.services.notifications import create_notification, notify_transaction
 from app.services.goals import flag_expired_goals
 from app.models.notifications import NotificationType
 from app.core.rate_limits import Tier, rate_limit
@@ -249,7 +249,8 @@ def execute_recurring_now(
         if not wallet or not wallet.is_active or wallet.user_id != current_user.id:
             raise HTTPException(404, "Wallet not found")
 
-    execute_one(trx, session, wallet_id)
+    movement = execute_one(trx, session, wallet_id)
+    notify_transaction(session, movement, NotificationType.TRANSACTION_CREATED, "Movimiento creado")
     session.commit()
     session.refresh(trx)
     return trx

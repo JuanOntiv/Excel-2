@@ -5,7 +5,7 @@ from uuid import UUID
 
 from sqlmodel import Session, select
 
-from app.models.notifications import NotificationType
+from app.models.notifications import NotificationType, RecurringFailureNotice
 from app.models.recurring_transactions import (
     RecurringTransaction,
     RecurringTransactionFrequency,
@@ -98,6 +98,8 @@ def execute_due_recurring(
     # el orden por vencimiento aunque una ejecución anterior cambie la fecha.
     for trx in sorted(pending, key=lambda row: (row.next_execution, row.id)):
         trx_id = trx.id
+        due_date = trx.next_execution
+        name = trx.name
         try:
             with session.begin_nested():
                 execute_one(trx, session)
@@ -113,6 +115,14 @@ def execute_due_recurring(
                 )
         except Exception as e:
             errors.append({"id": str(trx_id), "error": str(e)})
+            if session.get(RecurringFailureNotice, (trx_id, due_date)) is None:
+                session.add(RecurringFailureNotice(recurring_id=trx_id, due_date=due_date))
+                create_notification(
+                    session, user_id=user_id, type=NotificationType.RECURRING_FAILED,
+                    title="No se pudo registrar una recurrente",
+                    message=f'No se pudo registrar "{name}" para el {due_date:%d/%m/%Y}. Revisa la recurrencia.',
+                    entity_type="recurring_transaction", entity_id=trx_id, commit=False,
+                )
         else:
             created_count += 1
 

@@ -16,7 +16,16 @@ import type { AppNotification, NotificationType } from "../../types";
 // Icono + color de acento por tipo de notificación (tokens semánticos).
 const TYPE_META: Record<NotificationType, { icon: typeof Bell; color: string }> = {
   RECURRING_EXECUTED: { icon: Repeat, color: "text-accent" },
+  RECURRING_FAILED: { icon: AlertTriangle, color: "text-negative" },
   RECURRING_PENDING: { icon: Clock, color: "text-accent" },
+  TRANSACTION_CREATED: { icon: Bell, color: "text-accent" },
+  TRANSACTION_UPDATED: { icon: Bell, color: "text-accent" },
+  TRANSACTION_DELETED: { icon: Bell, color: "text-negative" },
+  SECURITY_PASSWORD_CHANGED: { icon: AlertTriangle, color: "text-accent" },
+  SECURITY_ADMIN_PASSWORD_RESET: { icon: AlertTriangle, color: "text-accent" },
+  SECURITY_ACCOUNT_DEACTIVATED: { icon: AlertTriangle, color: "text-negative" },
+  SECURITY_SESSIONS_CLOSED: { icon: AlertTriangle, color: "text-accent" },
+  SECURITY_ACCOUNT_REACTIVATED: { icon: Bell, color: "text-accent" },
   GOAL_ACHIEVED: { icon: Trophy, color: "text-positive" },
   GOAL_EXCEEDED: { icon: AlertTriangle, color: "text-negative" },
   GOAL_FAILED: { icon: XCircle, color: "text-negative" },
@@ -26,6 +35,9 @@ const TYPE_META: Record<NotificationType, { icon: typeof Bell; color: string }> 
 const ENTITY_ROUTE: Record<string, string> = {
   recurring_transaction: "/recurring",
   goal: "/goals",
+  transaction_income: "/income",
+  transaction_expense: "/expenses",
+  user: "/settings",
 };
 
 // Ancho del panel y margen mínimo contra los bordes de la pantalla.
