@@ -10,7 +10,7 @@ from app.db.db import engine
 from app.models.goals import Goal
 from app.models.recurring_transactions import RecurringTransaction
 from app.models.users import User
-from app.services.goals import evaluate_goal_completions, expired_goal_filters, flag_expired_goals
+from app.services.goals import expired_goal_filters, flag_expired_goals
 from app.services.recurring_transactions import due_automatic_filters, execute_due_recurring
 
 logger = logging.getLogger(__name__)
@@ -43,7 +43,6 @@ def main() -> int:
                     logger.error("Falló la recurrencia %s: %s", error["id"], error["error"])
                     failed = True
 
-                evaluate_goal_completions(user_id, session)
                 flag_expired_goals(user_id, session, today=today)
         except Exception:
             logger.exception("Falló la tarea programada para el usuario %s", user_id)

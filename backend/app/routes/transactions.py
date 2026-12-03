@@ -20,7 +20,6 @@ from app.auth.dependencies import get_current_user
 from app.utils.logs_decorator import log_action
 from app.services.wallet_assignment import assign_wallets_for_transaction
 from app.services.wallets import get_default_wallet
-from app.services.goals import evaluate_goal_completions
 from app.core.rate_limits import Tier, rate_limit
 from app.services.security_events import record_security_event
 
@@ -78,9 +77,6 @@ def create_transaction(
     # Resuelve la asignacion manual (si vino wallet_id) + evalua las
     # wallet_rules activas del usuario contra esta transaccion nueva.
     assign_wallets_for_transaction(new_trx, session, manual_wallet_id=trx_in.wallet_id)
-
-    # Tiempo real: ¿esta transaccion acaba de completar/rebasar alguna meta?
-    evaluate_goal_completions(current_user.id, session)
 
     return new_trx
 
@@ -324,9 +320,6 @@ def update_transaction(
         manual_wallet_id=manual_wallet_id,
         update_manual=wallet_id_provided,
     )
-
-    # Editar monto/fecha/categoria/tipo puede cruzar el umbral de una meta.
-    evaluate_goal_completions(current_user.id, session)
 
     return trx
 

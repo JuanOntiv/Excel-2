@@ -21,7 +21,7 @@ from app.auth.dependencies import get_current_user
 from app.utils.logs_decorator import log_action, SKIP_LOG
 from app.services.recurring_transactions import execute_due_recurring, execute_one
 from app.services.notifications import create_notification
-from app.services.goals import evaluate_goal_completions, flag_expired_goals
+from app.services.goals import flag_expired_goals
 from app.models.notifications import NotificationType
 from app.core.rate_limits import Tier, rate_limit
 
@@ -288,10 +288,7 @@ def execute_pending(
             dedupe=True,
         )
 
-    # execute-pending es el hook de login: aprovechamos para cerrar metas cuyo
-    # periodo termino (caso time-based que ninguna escritura de transaccion
-    # dispara) y para evaluar metas completadas por las recurrentes recien creadas.
-    evaluate_goal_completions(current_user.id, session)
+    # En el login también se cierran las metas cuyo periodo terminó.
     flag_expired_goals(current_user.id, session, today=today)
 
     return {

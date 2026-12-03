@@ -4,6 +4,7 @@ import {
   createGoal as apiCreateGoal,
   updateGoal as apiUpdateGoal,
   cancelGoal as apiCancelGoal,
+  closeGoal as apiCloseGoal,
   deleteGoal as apiDeleteGoal,
 } from "../api/goals";
 import type { GoalPayload } from "../api/goals";
@@ -14,8 +15,7 @@ type Status = "idle" | "loading" | "ready" | "error";
 interface GoalsState {
   // Incluye el progreso (current_amount/percentage/is_on_track) calculado en
   // el servidor. NO se recalcula en cliente a propósito: la semántica de las
-  // metas (y las transiciones de status ACHIEVED/FAILED que dispara) vive en
-  // services/goals.py, y duplicarla aquí se desincronizaría en silencio.
+  // metas vive en services/goals.py, y duplicarla aquí se desincronizaría.
   items: GoalProgress[];
   status: Status;
   error: string | null;
@@ -28,6 +28,7 @@ interface GoalsState {
   create: (payload: GoalPayload) => Promise<void>;
   update: (id: string, payload: Partial<GoalPayload>) => Promise<void>;
   cancel: (id: string) => Promise<void>;
+  close: (id: string) => Promise<void>;
   remove: (id: string) => Promise<void>;
 }
 
@@ -86,6 +87,11 @@ export const useGoalsStore = create<GoalsState>((set, get) => ({
 
   update: async (id, payload) => {
     await apiUpdateGoal(id, payload);
+    await runLoad(set, { silent: true });
+  },
+
+  close: async (id) => {
+    await apiCloseGoal(id);
     await runLoad(set, { silent: true });
   },
 

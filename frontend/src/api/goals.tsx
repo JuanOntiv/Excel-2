@@ -40,6 +40,11 @@ export async function updateGoal(id: string, payload: Partial<GoalPayload>) {
   return data;
 }
 
+export async function closeGoal(id: string) {
+  const { data } = await apiClient.post<Goal>(`/goals/${id}/close`);
+  return data;
+}
+
 export async function cancelGoal(id: string) {
   const { data } = await apiClient.post<Goal>(`/goals/${id}/cancel`);
   return data;

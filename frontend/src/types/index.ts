@@ -114,6 +114,7 @@ export interface GoalProgress extends Goal {
   remaining: number;
   percentage: number;
   is_on_track: boolean;
+  can_close: boolean;
 }
 
 export interface WalletRule {

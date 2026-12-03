@@ -62,7 +62,6 @@ from app.models.wallets import Wallet
 from app.routes.recurring_transactions import _advance_date
 from app.services.goals import (
     compute_goal_progress,
-    evaluate_goal_completions,
     flag_expired_goals,
 )
 from app.services.notifications import create_notification
@@ -513,10 +512,7 @@ def seed(session, args):
           f"{executed} ejecutadas ahora")
 
     # ---- Cierre de metas ----
-    # evaluate_goal_completions solo corre al escribir transacciones y
-    # flag_expired_goals solo en el login; sin esta pareja final las metas
-    # quedarían todas en ACTIVE aunque sus números ya digan otra cosa.
-    evaluate_goal_completions(user.id, session)
+    # Las metas vencidas se cierran con su resultado actual.
     flag_expired_goals(user.id, session)
 
     if fallback_created:
