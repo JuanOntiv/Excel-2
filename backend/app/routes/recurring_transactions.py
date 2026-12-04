@@ -19,7 +19,8 @@ from app.models.wallets import Wallet
 from app.models.logs import LogAction, LogLevel
 from app.auth.dependencies import get_current_user
 from app.utils.logs_decorator import log_action, SKIP_LOG
-from app.services.recurring_transactions import execute_due_recurring, execute_one
+from app.services.recurring_transactions import execute_due_recurring, execute_one, _advance_date
+from sqlmodel import SQLModel
 from app.services.notifications import create_notification, notify_transaction
 from app.services.goals import flag_expired_goals
 from app.models.notifications import NotificationType
@@ -222,6 +223,41 @@ def resume_recurring(
     trx.status = RecurringTransactionStatus.ACTIVE
     trx.updated_at = datetime.now()
     session.add(trx)
+    session.commit()
+    session.refresh(trx)
+    return trx
+
+
+class PendingDecision(SQLModel):
+    due_date: date
+    skip: bool = False
+
+
+@router.post("/{trx_id}/resolve-pending", response_model=RecurringTransactionRead)
+def resolve_pending_recurring(
+    trx_id: UUID,
+    decision: PendingDecision,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    trx = session.exec(select(RecurringTransaction).where(
+        RecurringTransaction.id == trx_id,
+        RecurringTransaction.user_id == current_user.id,
+        RecurringTransaction.is_active == True,
+    ).with_for_update()).first()
+    if not trx:
+        raise HTTPException(404, "Recurring transaction not found")
+    if (trx.status != RecurringTransactionStatus.ACTIVE or trx.auto_execute
+            or trx.next_execution > date.today()):
+        raise HTTPException(400, "Recurring transaction is not awaiting confirmation")
+    if trx.next_execution != decision.due_date:
+        raise HTTPException(409, "Pending date has already changed")
+    if decision.skip:
+        trx.next_execution = _advance_date(trx.next_execution, trx.frequency)
+        session.add(trx)
+    else:
+        movement = execute_one(trx, session)
+        notify_transaction(session, movement, NotificationType.TRANSACTION_CREATED, "Movimiento creado")
     session.commit()
     session.refresh(trx)
     return trx

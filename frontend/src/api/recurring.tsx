@@ -51,6 +51,13 @@ export async function executeRecurringNow(id: string) {
   return data;
 }
 
+export async function resolvePending(id: string, dueDate: string, skip: boolean) {
+  const { data } = await apiClient.post<RecurringTransaction>(`/recurring-transactions/${id}/resolve-pending`, {
+    due_date: dueDate, skip,
+  });
+  return data;
+}
+
 export async function listPendingConfirmation(): Promise<RecurringTransaction[]> {
   const { data } = await apiClient.get<RecurringTransaction[]>("/recurring-transactions/pending-confirmation/list");
   return data;

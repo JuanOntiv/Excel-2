@@ -23,6 +23,36 @@ from app.scripts.run_scheduled_finances import main as run_scheduled_finances
 from app.models.transactions import Transaction
 
 
+def test_manual_pending_dates_can_be_confirmed_or_skipped_once(client, db_session, make_user, login):
+    user = make_user()
+    other = make_user(mail="other@test.com")
+    headers = login(user["mail"], user["password"])
+    other_headers = login(other["mail"], other["password"])
+    category = Category(name="Ingreso", type=CategoryType.INCOME)
+    first = date.today() - timedelta(days=14)
+    recurring = _recurring(UUID(user["id"]), category.id, "Pendiente", first, auto_execute=False)
+    db_session.add(category)
+    db_session.flush()
+    db_session.add(recurring)
+    db_session.commit()
+    path = f"/recurring-transactions/{recurring.id}/resolve-pending"
+    assert client.post(path, headers=other_headers, json={"due_date": first.isoformat()}).status_code == 404
+    skipped = client.post(path, headers=headers, json={"due_date": first.isoformat(), "skip": True})
+    assert skipped.status_code == 200
+    assert skipped.json()["next_execution"] == (first + timedelta(weeks=1)).isoformat()
+    assert db_session.exec(select(Transaction)).all() == []
+    assert client.post(path, headers=headers, json={"due_date": first.isoformat()}).status_code == 409
+    second = first + timedelta(weeks=1)
+    confirmed = client.post(path, headers=headers, json={"due_date": second.isoformat()})
+    assert confirmed.status_code == 200
+    assert confirmed.json()["next_execution"] == date.today().isoformat()
+    movements = db_session.exec(select(Transaction)).all()
+    assert len(movements) == 1 and movements[0].date == second
+    notices = db_session.exec(select(Notification).where(Notification.user_id == UUID(user["id"]))).all()
+    assert [notice.type for notice in notices] == [NotificationType.TRANSACTION_CREATED]
+    assert notices[0].entity_id == movements[0].id
+
+
 def test_execute_pending_isolates_flush_failure_and_can_retry(client, db_session, make_user, login):
     user = make_user()
     user_id = UUID(user["id"])

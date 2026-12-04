@@ -7,6 +7,7 @@ import {
   pauseRecurring as apiPauseRecurring,
   resumeRecurring as apiResumeRecurring,
   executeRecurringNow as apiExecuteRecurringNow,
+  resolvePending as apiResolvePending,
 } from "../api/recurring";
 import { useTransactionsStore } from "./transactionsStore";
 import { useGoalsStore } from "./goalsStore";
@@ -34,6 +35,7 @@ interface RecurringState {
   pause: (id: string) => Promise<RecurringTransaction>;
   resume: (id: string) => Promise<RecurringTransaction>;
   executeNow: (id: string) => Promise<RecurringTransaction>;
+  resolvePending: (id: string, dueDate: string, skip: boolean) => Promise<RecurringTransaction>;
 }
 
 let bootstrapPromise: Promise<void> | null = null;
@@ -133,6 +135,12 @@ export const useRecurringStore = create<RecurringState>((set, get) => ({
     const updated = await apiExecuteRecurringNow(id);
     set((s) => ({ items: s.items.map((r) => (r.id === id ? updated : r)) }));
     invalidateAfterExecution();
+    return updated;
+  },
+  resolvePending: async (id, dueDate, skip) => {
+    const updated = await apiResolvePending(id, dueDate, skip);
+    set((s) => ({ items: s.items.map((r) => (r.id === id ? updated : r)) }));
+    if (!skip) invalidateAfterExecution();
     return updated;
   },
 }));
