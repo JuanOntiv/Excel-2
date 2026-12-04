@@ -15,7 +15,8 @@ from app.auth.dependencies import get_current_user
 from app.auth.dependencies_admin import get_current_admin
 from app.auth.jwt import revoke_all_user_tokens
 from app.utils.logs_decorator import log_action
-from app.services.email_delivery import email_delivery_configured
+from app.services.account_recovery import issue_recovery_link, remove_recovery_link
+from app.services.email_delivery import EmailDeliveryError, email_delivery_configured
 from app.services.email_verification import (
     InvalidVerificationToken,
     confirm_registration,
@@ -95,11 +96,7 @@ class ChangePasswordRequest(BaseModel):
     new_password: str
 
 
-class AdminResetPasswordRequest(BaseModel):
-    new_password: str
-    # Step-up: la contrasena del PROPIO admin que ejecuta la accion. Poder
-    # fijar la contrasena de cualquier usuario con solo un access token robado
-    # era demasiado barato para lo que permite hacer.
+class RequestAccountRecovery(BaseModel):
     current_password: str
 
 
@@ -118,15 +115,6 @@ class DeactivateAccountRequest(BaseModel):
 # detalle del log se describe explicitamente en vez de sacarlo de .name.
 def _own_password_detail(result, kwargs):
     return "Contraseña de la cuenta"
-
-
-def _reset_password_detail(result, kwargs):
-    session = kwargs.get("session")
-    user_id = kwargs.get("user_id")
-    if session is None or user_id is None:
-        return None
-    user = session.get(User, user_id)
-    return f'Contraseña de "{user.name}"' if user else None
 
 
 @public_router.post(
@@ -193,6 +181,11 @@ def update_my_profile(
     # el endpoint DELETE (soft delete) explicito.
     update_data.pop("is_active", None)
 
+    session.refresh(current_user, with_for_update=True)
+    if "mail" in update_data and update_data["mail"] != current_user.mail:
+        current_user.email_verified = False
+        remove_recovery_link(session, current_user.id)
+
     for key, value in update_data.items():
         setattr(current_user, key, value)
 
@@ -214,6 +207,7 @@ def change_my_password(
     """Cambia el password del usuario autenticado. Exige el password actual
     y verifica que coincida antes de aplicar el nuevo (step-up: ya lo hacia,
     por eso aqui no se anade captcha)."""
+    session.refresh(current_user, with_for_update=True)
     if not verify_password(body.current_password, current_user.password):
         record_security_event(
             session,
@@ -232,6 +226,7 @@ def change_my_password(
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
+    remove_recovery_link(session, current_user.id)
     current_user.password = hash_password(body.new_password)
     current_user.updated_at = datetime.now()
     session.add(current_user)
@@ -435,70 +430,54 @@ def reactivate_user_admin(
     return {"message": "User reactivated successfully", "user_id": str(user_id), "name": user.name}
 
 
-@router.post("/{user_id}/reset-password", status_code=status.HTTP_200_OK, dependencies=[Depends(rate_limit(Tier.SENSITIVE))])
-@log_action(action=LogAction.UPDATE, level=LogLevel.WARNING, table="users", detail_fn=_reset_password_detail)
-def reset_user_password_admin(
+@router.post(
+    "/{user_id}/account-recovery",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(rate_limit(Tier.SENSITIVE))],
+)
+def request_account_recovery(
     request: Request,
     user_id: UUID,
-    body: AdminResetPasswordRequest,
+    body: RequestAccountRecovery,
     session: Session = Depends(get_session),
     current_admin: User = Depends(get_current_admin),
 ):
-    """Un admin fija una nueva contrasena para un usuario sin conocer la
-    anterior (a diferencia de POST /users/me/change-password). Revoca
-    todos los refresh tokens del usuario para forzar re-login en todos
-    sus dispositivos. No permite tocar la contrasena de OTRO admin.
-
-    Exige la contrasena del PROPIO admin (step-up): sin esto, un access token
-    de admin robado permitia apoderarse de cualquier cuenta del sistema con una
-    sola peticion."""
     if not verify_password(body.current_password, current_admin.password):
         record_security_event(
             session,
             action=LogAction.UPDATE,
-            detail=f"Reset de contrasena rechazado: contrasena de admin incorrecta ({current_admin.mail})",
+            detail="Solicitud de recuperación rechazada por contraseña de administrador incorrecta",
             user_id=current_admin.id,
             request=request,
         )
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Current password is incorrect",
-        )
+        raise HTTPException(status_code=400, detail="Current password is incorrect")
 
-    user = session.get(User, user_id)
-    if not user:
+    user = session.get(User, user_id, populate_existing=True, with_for_update=True)
+    if user is None:
         raise HTTPException(status_code=404, detail="User not found")
-    if user.is_admin and user.id != current_admin.id:
-        raise HTTPException(status_code=400, detail="Cannot reset another admin's password")
+    if not user.email_verified:
+        raise HTTPException(status_code=409, detail="Verified email required")
     try:
-        validate_password_strength(body.new_password, context=(user.name, user.mail))
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+        issue_recovery_link(session, user)
+    except (EmailDeliveryError, OSError, ValueError):
+        session.rollback()
+        record_security_event(
+            session,
+            action=LogAction.UPDATE,
+            detail=f"No se pudo enviar el enlace de recuperación de la cuenta {user_id}",
+            user_id=current_admin.id,
+            request=request,
+        )
+        raise HTTPException(status_code=503, detail="Recovery email delivery is unavailable") from None
 
-    user.password = hash_password(body.new_password)
-    user.updated_at = datetime.now()
-    session.add(user)
-    # revoke_all_user_tokens hace su propio commit, persistiendo tambien
-    # el cambio de password pendiente en la misma transaccion.
-    revoke_all_user_tokens(user.id, session)
     record_security_event(
         session,
         action=LogAction.UPDATE,
-        detail=f'Contrasena de "{user.name}" ({user.mail}) restablecida por el admin {current_admin.mail}',
+        detail=f"Enlace de recuperación solicitado para la cuenta {user_id}",
         user_id=current_admin.id,
         request=request,
-        commit=False,
     )
-    create_notification(
-        session,
-        user_id=user.id,
-        type=NotificationType.SECURITY_ADMIN_PASSWORD_RESET,
-        title="Un administrador restableció tu contraseña",
-        message="Se fijó una contraseña nueva para tu cuenta y se cerraron tus sesiones. Si no lo pediste, contacta con soporte.",
-        entity_type="user",
-        entity_id=user.id,
-    )
-    return {"message": "Password reset successfully", "user_id": str(user_id)}
+    return {"message": "Recovery email accepted for delivery"}
 
 
 @router.delete("/{user_id}/hard", status_code=status.HTTP_200_OK, dependencies=[Depends(rate_limit(Tier.SENSITIVE))])

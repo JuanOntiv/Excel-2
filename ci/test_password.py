@@ -1,5 +1,5 @@
 """Pruebas de la política de fortaleza de contraseña: se exige al FIJAR una
-contrasena (registro, cambio propio, reset de admin), no al iniciar sesion."""
+contrasena (registro, cambio propio, recuperación), no al iniciar sesion."""
 import pytest
 
 
@@ -40,16 +40,6 @@ def test_change_password_rejects_weak(client, make_user, login):
         "/users/me/change-password",
         json={"current_password": "Secret123!", "new_password": "weakpass"},
         headers=headers,
-    )
-    assert resp.status_code == 400
-
-
-def test_admin_reset_rejects_weak(client, admin, admin_headers, make_user):
-    victim = make_user(mail="b@test.com", password="Secret123!")
-    resp = client.post(
-        f"/users/{victim['id']}/reset-password",
-        json={"new_password": "weakpass", "current_password": "AdminPass123"},
-        headers=admin_headers,
     )
     assert resp.status_code == 400
 

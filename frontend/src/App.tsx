@@ -92,6 +92,8 @@ function App() {
               element={<PublicOnlyRoute><Register key="confirm" mode="confirm" /></PublicOnlyRoute>}
             />
 
+            <Route path="/recover-account" element={<Register key="recover" mode="recover" />} />
+
             <Route
               path="/dashboard"
               element={

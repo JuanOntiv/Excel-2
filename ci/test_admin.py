@@ -1,5 +1,5 @@
 """Pruebas del panel de administracion: control de acceso (is_admin) y las
-acciones sobre usuarios (listar, desactivar, reactivar, resetear contrasena,
+acciones sobre usuarios (listar, desactivar, reactivar, solicitar recuperación,
 borrado fisico con cascada)."""
 from datetime import date
 from uuid import UUID
@@ -32,8 +32,8 @@ def test_admin_actions_forbidden_for_normal_user(client, make_user, login):
     assert client.delete(f"/users/{victim['id']}/deactivate", headers=headers).status_code == 403
     assert client.post(f"/users/{victim['id']}/reactivate", headers=headers).status_code == 403
     assert client.post(
-        f"/users/{victim['id']}/reset-password",
-        json={"new_password": "Whatever123", "current_password": "AdminPass123"},
+        f"/users/{victim['id']}/account-recovery",
+        json={"current_password": "AdminPass123"},
         headers=headers,
     ).status_code == 403
 
@@ -82,56 +82,6 @@ def test_deactivate_missing_user_404(client, admin, admin_headers):
     assert resp.status_code == 404
 
 
-# ---------- Reset de contrasena ----------
-
-def test_admin_reset_password(client, admin, admin_headers, make_user):
-    victim = make_user(mail="b@test.com", password="OldPass123")
-
-    resp = client.post(
-        f"/users/{victim['id']}/reset-password",
-        json={"new_password": "BrandNew123!", "current_password": "AdminPass123"},
-        headers=admin_headers,
-    )
-    assert resp.status_code == 200
-
-    assert client.post("/auth/login", data={"username": "b@test.com", "password": "OldPass123"}).status_code == 401
-    assert client.post("/auth/login", data={"username": "b@test.com", "password": "BrandNew123!"}).status_code == 200
-
-
-def test_admin_reset_password_revokes_refresh_tokens(client, admin, admin_headers, make_user):
-    victim = make_user(mail="b@test.com", password="OldPass123")
-    tokens = client.post("/auth/login", data={"username": "b@test.com", "password": "OldPass123"}).json()
-
-    client.post(
-        f"/users/{victim['id']}/reset-password",
-        json={"new_password": "BrandNew123!", "current_password": "AdminPass123"},
-        headers=admin_headers,
-    )
-
-    # El refresh token emitido antes del reset ya no debe servir.
-    assert client.post("/auth/refresh", json={"refresh_token": tokens["refresh_token"]}).status_code == 401
-
-
-def test_admin_reset_password_too_short_400(client, admin, admin_headers, make_user):
-    victim = make_user(mail="b@test.com", password="OldPass123")
-    resp = client.post(
-        f"/users/{victim['id']}/reset-password",
-        json={"new_password": "short", "current_password": "AdminPass123"},
-        headers=admin_headers,
-    )
-    assert resp.status_code == 400
-
-
-def test_admin_cannot_reset_another_admin_password(client, admin, admin_headers, make_user):
-    other_admin = make_user(mail="boss@test.com", password="Secret123", is_admin=True)
-    resp = client.post(
-        f"/users/{other_admin['id']}/reset-password",
-        json={"new_password": "Whatever123", "current_password": "AdminPass123"},
-        headers=admin_headers,
-    )
-    assert resp.status_code == 400
-
-
 # ---------- Borrado fisico con cascada ----------
 
 def test_admin_hard_delete_cascades_goals_and_preferences(client, admin, admin_headers, make_user):
@@ -173,18 +123,3 @@ def test_admin_cannot_hard_delete_another_admin(client, admin, admin_headers, ma
     other_admin = make_user(mail="boss@test.com", password="Secret123", is_admin=True)
     resp = client.delete(f"/users/{other_admin['id']}/hard", headers=admin_headers)
     assert resp.status_code == 400
-
-
-def test_admin_reset_password_requires_admin_own_password(client, admin, admin_headers, make_user):
-    """Step-up: sin la contrasena del propio admin, un access token robado
-    bastaba para apoderarse de cualquier cuenta."""
-    victim = make_user(mail="b@test.com", password="OldPass123")
-
-    resp = client.post(
-        f"/users/{victim['id']}/reset-password",
-        json={"new_password": "BrandNew123!", "current_password": "no-es-la-mia"},
-        headers=admin_headers,
-    )
-    assert resp.status_code == 400
-    # La contrasena de la victima no ha cambiado.
-    assert client.post("/auth/login", data={"username": "b@test.com", "password": "OldPass123"}).status_code == 200

@@ -200,8 +200,14 @@ export default function Settings() {
                 value={mail}
                 onChange={(e) => setMail(e.target.value)}
                 required
+                aria-describedby={user?.email_verified && mail !== user.mail ? "profile-email-recovery" : undefined}
                 className="w-full px-3 py-2 rounded-lg border border-line-light dark:border-line-dark bg-transparent focus:outline-none focus:ring-2 focus:ring-accent"
               />
+              {user?.email_verified && mail !== user.mail && (
+                <p id="profile-email-recovery" className="mt-1 text-xs text-ink-muted-light dark:text-ink-muted-dark">
+                  Cambiar el correo deshabilita la recuperación por enlace.
+                </p>
+              )}
             </div>
           </div>
 

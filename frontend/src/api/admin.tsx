@@ -22,15 +22,6 @@ export async function reactivateUser(userId: string) {
   return data;
 }
 
-/**
- * Fija una contraseña nueva para otro usuario. `adminPassword` es la del PROPIO
- * admin (step-up): sin ella, un access token de admin robado bastaba para
- * apoderarse de cualquier cuenta con una sola petición.
- */
-export async function resetUserPassword(userId: string, newPassword: string, adminPassword: string) {
-  const { data } = await apiClient.post<{ message: string }>(
-    `/users/${userId}/reset-password`,
-    { new_password: newPassword, current_password: adminPassword },
-  );
-  return data;
+export async function requestAccountRecovery(userId: string, adminPassword: string): Promise<void> {
+  await apiClient.post(`/users/${userId}/account-recovery`, { current_password: adminPassword });
 }

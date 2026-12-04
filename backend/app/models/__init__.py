@@ -12,6 +12,7 @@ lugar que instancie modelos de forma aislada.
 """
 
 from app.models.email_verification import EmailVerification
+from app.models.account_recovery import AccountRecovery
 from app.models.users import User, UserCreate, UserUpdate, UserRead
 from app.models.categories import (
     Category,
@@ -89,7 +90,7 @@ from app.models.notifications import (
 
 
 __all__ = [
-    "User", "UserCreate", "UserUpdate", "UserRead", "EmailVerification",
+    "User", "UserCreate", "UserUpdate", "UserRead", "EmailVerification", "AccountRecovery",
     "Category", "CategoryType", "CategoryCreate", "CategoryUpdate", "CategoryRead",
     "Wallet", "WalletCreate", "WalletUpdate", "WalletRead",
     "WalletRule", "WalletRuleType", "WalletRuleTransactionType",

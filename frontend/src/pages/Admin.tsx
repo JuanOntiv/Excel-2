@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { KeyRound, UserX, UserCheck, ShieldCheck } from "lucide-react";
 import { listUsers, deactivateUser, reactivateUser } from "../api/admin";
-import { ResetPasswordModal } from "../components/admin/ResetPasswordModal";
+import { AccountRecoveryModal } from "../components/admin/AccountRecoveryModal";
 import { NotificationBell } from "../components/notifications/NotificationBell";
 import { useAuth } from "../context/AuthContextValue";
 import { useConfirm } from "../context/ConfirmContextValue";
@@ -15,7 +15,7 @@ export default function Admin() {
   const [users, setUsers] = useState<User[]>([]);
   const [includeInactive, setIncludeInactive] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
-  const [resetting, setResetting] = useState<User | null>(null);
+  const [recovering, setRecovering] = useState<User | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -88,8 +88,7 @@ export default function Admin() {
       </div>
 
       <p className="text-sm text-ink-muted-light dark:text-ink-muted-dark mb-4">
-        Gestión de cuentas de usuario. Puedes restablecer contraseñas y activar o desactivar el acceso.
-        Las cuentas de administrador no se pueden desactivar ni modificar desde aquí.
+        Envía enlaces de recuperación a los correos verificados o administra el estado de las cuentas.
       </p>
 
       {isLoading ? (
@@ -108,9 +107,6 @@ export default function Admin() {
             <tbody>
               {users.map((u) => {
                 const isSelf = u.id === currentUser?.id;
-                // El backend bloquea acciones sobre otros admins; reflejamos
-                // eso en la UI deshabilitando sus botones (y los propios).
-                const locked = u.is_admin;
                 const busy = busyId === u.id;
 
                 return (
@@ -140,19 +136,19 @@ export default function Admin() {
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-2">
                         <button
-                          onClick={() => setResetting(u)}
-                          disabled={locked || busy}
-                          title="Restablecer contraseña"
+                          onClick={() => setRecovering(u)}
+                          disabled={!u.email_verified || busy}
+                          title={u.email_verified ? "Enviar enlace de recuperación" : "Se requiere un correo verificado"}
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-line-light dark:border-line-dark text-ink-light dark:text-ink-dark hover:border-accent hover:text-accent disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-line-light disabled:hover:text-ink-light"
                         >
                           <KeyRound size={15} />
-                          <span className="hidden sm:inline">Contraseña</span>
+                          <span className="hidden sm:inline">Recuperar cuenta</span>
                         </button>
 
                         {u.is_active ? (
                           <button
                             onClick={() => handleDeactivate(u)}
-                            disabled={locked || busy}
+                            disabled={u.is_admin || busy}
                             title="Desactivar cuenta"
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-negative/40 text-negative hover:bg-negative/10 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
                           >
@@ -184,8 +180,8 @@ export default function Admin() {
         </div>
       )}
 
-      {resetting && (
-        <ResetPasswordModal user={resetting} onClose={() => setResetting(null)} onDone={load} />
+      {recovering && (
+        <AccountRecoveryModal user={recovering} onClose={() => setRecovering(null)} onDone={() => toast.success("El proveedor aceptó el correo de recuperación.")} />
       )}
     </div>
   );

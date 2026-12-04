@@ -82,7 +82,7 @@ def confirm_registration(token: str, name: str, password: str, session: Session)
     validate_password_strength(password, context=(name, pending.mail))
     user_id: UUID | None = session.execute(
         insert(User)
-        .values(name=name, mail=pending.mail, password=hash_password(password))
+        .values(name=name, mail=pending.mail, password=hash_password(password), email_verified=True)
         .on_conflict_do_nothing(index_elements=[User.mail])
         .returning(User.id)
     ).scalar_one_or_none()

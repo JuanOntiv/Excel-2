@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 from sqlmodel import SQLModel, Field, Column, Relationship, Session, create_engine
-from sqlalchemy import String
+from sqlalchemy import String, false, text
 from typing import Optional, TYPE_CHECKING
 
 
@@ -36,6 +36,7 @@ class UserRead(SQLModel):
     mail: str
     is_active: bool
     is_admin: bool
+    email_verified: bool
     created_at: datetime
     updated_at: datetime
 
@@ -59,6 +60,8 @@ class User(SQLModel, table=True):
     )
 
     password: str = Field(nullable=False)
+    email_verified: bool = Field(default=False, sa_column_kwargs={"server_default": false()})
+    recovery_version: int = Field(default=0, sa_column_kwargs={"server_default": text("0")})
 
     is_active: bool = Field(
         default=True,

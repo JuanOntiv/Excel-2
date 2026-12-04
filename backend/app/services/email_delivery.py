@@ -65,6 +65,17 @@ def send_verification_email(mail: str, token: str) -> None:
     _send_email(mail, "Confirma tu correo", body)
 
 
+def send_account_recovery_email(mail: str, token: str) -> None:
+    link = _email_link("/recover-account", token)
+    body = (
+        "Abre este enlace para elegir una contraseña nueva para tu cuenta.\n\n"
+        f"{link}\n\n"
+        "El enlace vence en 30 minutos y se puede usar una sola vez. "
+        "Si no solicitaste la recuperación, ignora este mensaje.\n"
+    )
+    _send_email(mail, "Recupera tu cuenta", body)
+
+
 def _send_email(mail: str, subject: str, body: str) -> None:
     if not email_delivery_configured():
         raise EmailDeliveryError("No hay un transporte de correo habilitado")

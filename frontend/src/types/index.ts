@@ -14,6 +14,7 @@ export interface User {
   mail: string;
   is_active: boolean;
   is_admin: boolean;
+  email_verified: boolean;
   created_at: string; // ISO string
   updated_at: string; // ISO string
 }

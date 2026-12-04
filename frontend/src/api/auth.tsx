@@ -44,3 +44,7 @@ export async function confirmRegistration(token: string, name: string, password:
   const { data } = await apiClient.post<User>("/users/verify-email", { token, name, password });
   return data;
 }
+
+export async function recoverAccount(token: string, newPassword: string): Promise<void> {
+  await apiClient.post("/auth/recover-account", { token, new_password: newPassword });
+}

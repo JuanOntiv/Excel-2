@@ -10,7 +10,7 @@ pendiente de hacer a mano (variables de entorno y verificación en producción).
 | Backoff progresivo por cuenta | `app/utils/rate_limit.py` (ya existía) | Fuerza bruta sobre `/auth/login` |
 | Cuotas por ventana deslizante | `app/utils/quota.py` + `app/core/rate_limits.py` | Automatización de escrituras, export, acciones sensibles y registro |
 | Captcha (Turnstile) | `app/services/captcha.py` | Bots en endpoints **sin autenticar**: registro y reenvío, login tras N fallos |
-| Step-up de contraseña | `routes/users.py` | Sesión secuestrada: baja de cuenta y reset de admin |
+| Step-up de contraseña | `routes/users.py` | Sesión secuestrada: baja de cuenta y solicitud administrativa de recuperación |
 | Eventos `LogLevel.SECURITY` | `app/services/security_events.py` | Auditoría con IP y user-agent |
 | Cabeceras + límite de payload | `app/middleware/security_headers.py` | Sniffing, framing, cache, cuerpos absurdos |
 | CSP del frontend | `frontend/vercel.json` | Donde de verdad se ejecuta JavaScript |
@@ -34,7 +34,7 @@ router sin tocar las lecturas — crítico, porque `transactionsStore` y
 | `EXPORT` | 5/600 s | `GET /transactions/export` (único GET que consume) |
 | `SYSTEM` | 20/60 s | `POST /recurring-transactions/execute-pending` |
 | `PUBLIC` | 3/3600 s | `POST /users/register`, por **IP** |
-| `EMAIL_VERIFICATION` | 10/600 s | Confirmación y reenvío de correo, por **IP** |
+| `EMAIL_VERIFICATION` | 10/600 s | Confirmación y reenvío de correo, y canje de recuperación, por **IP** |
 
 Cuando coexisten tier de router y de endpoint se consumen **dos** buckets
 independientes: manda el más estricto. Es intencional.
@@ -89,9 +89,32 @@ recibe el token en el fragmento y lo envía por POST cuando la persona elige sus
 datos de acceso. Las cuentas anteriores conservan su acceso. Las cuentas
 desactivadas siguen sujetas al estado `is_active`.
 
-El transporte de archivos se usa en desarrollo y CI. La entrega real requiere
-un proveedor aprobado. La verificación cubre el alta pública. Los cambios de
-perfil y la recuperación por administrador conservan sus contratos.
+El transporte de archivos se usa en desarrollo y CI. Resend se habilita por
+configuración con una clave de envío exclusiva del backend. Los fallos de
+entrega se registran sin el destinatario, el token ni el cuerpo de respuesta
+del proveedor. La verificación del alta habilita la recuperación por correo.
+
+## Recuperación de cuentas
+
+La solicitud requiere una sesión de administrador, su propia contraseña y la
+cuota `SENSITIVE`. El correo se envía al buzón verificado durante el registro
+usando el transporte y el origen de frontend configurados para verificación.
+En la respuesta de Administración, el `202` confirma que el transporte aceptó
+el correo. Un envío fallido conserva el enlace anterior hasta su caducidad.
+
+El enlace vence a los 30 minutos, lleva el token en el fragmento y solo se
+persiste su hash. El canje se limita por IP y una única transacción consume el
+token, aplica la política de contraseña, revoca los refresh tokens e invalida los
+JWT de acceso anteriores. El canje también limpia el bloqueo temporal por
+intentos de inicio de sesión en el proceso que lo atiende. Los roles y el estado
+de activación se conservan. La solicitud y el canje quedan auditados sin incluir
+el enlace ni la contraseña.
+
+Las cuentas sin verificación registrada, incluidas las anteriores a la migración
+`81f04fd10c77`, mantienen su inicio de sesión. El cambio del correo en el perfil
+invalida la verificación y los enlaces pendientes. Para preparar un administrador
+elegible, completa el registro por correo y promueve la cuenta existente con
+`python -m app.scripts.seed_admin <correo>`.
 
 ## Riesgos conocidos y aceptados
 

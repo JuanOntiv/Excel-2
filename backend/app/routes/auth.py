@@ -1,12 +1,13 @@
-from typing import Optional
+from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlmodel import Session, select
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
 
 from app.core.config import settings
+from app.core.rate_limits import Tier, public_rate_limit
 from app.db.db import get_session
 from app.models.users import User
 from app.utils.password import verify_password
@@ -21,6 +22,9 @@ from app.auth.jwt import (
 from app.auth.dependencies import get_current_user
 from app.utils.logs_decorator import log_action
 from app.models.logs import LogAction, LogLevel
+from app.models.notifications import NotificationType
+from app.services.account_recovery import InvalidRecoveryToken, redeem_recovery_link
+from app.services.notifications import create_notification
 from app.services.captcha import captcha_active, verify_captcha
 from app.services.security_events import client_ip, record_security_event
 
@@ -70,6 +74,11 @@ class TokenResponse(BaseModel):
 
 class RefreshRequest(BaseModel):
     refresh_token: str
+
+
+class RedeemRecoveryRequest(BaseModel):
+    token: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$")]
+    new_password: str
 
 
 class LogoutRequest(BaseModel):
@@ -130,7 +139,7 @@ def login(
             request=request,
         )
 
-    user = session.exec(select(User).where(User.mail == form_data.username)).first()
+    user = session.exec(select(User).where(User.mail == form_data.username).with_for_update()).first()
 
     if not user or not user.is_active or not verify_password(form_data.password, user.password):
         # Cuenta el intento fallido (credenciales malas, cuenta inactiva y
@@ -165,8 +174,8 @@ def login(
     # Login correcto: limpia el historial de fallos de esa cuenta.
     login_rate_limiter.reset(limiter_key)
 
-    access_token = create_access_token(user.id)
-    refresh_token = create_refresh_token(user.id, session)
+    access_token = create_access_token(user.id, user.recovery_version)
+    refresh_token = create_refresh_token(user.id, session, commit=False)
 
     from app.models.logs import Log
     session.add(Log(
@@ -205,9 +214,13 @@ def refresh_access_token(
     # Se revoca toda la familia para que no siga rotando en cada peticion, y se
     # devuelve el mismo detalle generico: distinguirlo filtraria que la cuenta
     # existe pero esta suspendida.
-    user = session.get(User, db_token.user_id)
-    if user is None or not user.is_active:
-        revoke_all_user_tokens(db_token.user_id, session)
+    user = session.get(User, db_token.user_id, with_for_update=True)
+    # Recuperación y rotación comparten el bloqueo del usuario. Volvemos a
+    # comprobar el refresh tras esperar por si entretanto se revocó.
+    db_token = get_valid_refresh_token(body.refresh_token, session)
+    if db_token is None or user is None or not user.is_active:
+        if db_token is not None:
+            revoke_all_user_tokens(db_token.user_id, session)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired refresh token",
@@ -217,12 +230,47 @@ def refresh_access_token(
     # Esto limita el dano si un refresh token es interceptado.
     db_token.revoked = True
     session.add(db_token)
-    session.commit()
-
-    new_access_token = create_access_token(db_token.user_id)
-    new_refresh_token = create_refresh_token(db_token.user_id, session)
+    new_access_token = create_access_token(user.id, user.recovery_version)
+    new_refresh_token = create_refresh_token(user.id, session)
 
     return TokenResponse(access_token=new_access_token, refresh_token=new_refresh_token)
+
+
+@router.post("/recover-account", dependencies=[Depends(public_rate_limit(Tier.EMAIL_VERIFICATION))])
+def recover_account(
+    request: Request,
+    body: RedeemRecoveryRequest,
+    session: Session = Depends(get_session),
+):
+    try:
+        user = redeem_recovery_link(session, body.token, body.new_password)
+    except InvalidRecoveryToken:
+        raise HTTPException(status_code=400, detail="Invalid or expired recovery link") from None
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+
+    limiter_key = _login_key(user.mail)
+    record_security_event(
+        session,
+        action=LogAction.UPDATE,
+        detail="Contraseña restablecida mediante un enlace de recuperación",
+        user_id=user.id,
+        request=request,
+        commit=False,
+    )
+    create_notification(
+        session,
+        user_id=user.id,
+        type=NotificationType.SECURITY_PASSWORD_CHANGED,
+        title="Tu contraseña fue restablecida",
+        message="Se usó un enlace de recuperación y se cerraron tus sesiones. Si no fuiste tú, contacta con soporte.",
+        entity_type="user",
+        entity_id=user.id,
+        commit=False,
+    )
+    session.commit()
+    login_rate_limiter.reset(limiter_key)
+    return {"message": "Password updated successfully"}
 
 
 @router.post("/logout", status_code=status.HTTP_200_OK)

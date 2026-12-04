@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Check, X, Moon, Sun } from "lucide-react";
 import { isAxiosError } from "axios";
-import { confirmRegistration, registerRequest, resendVerification } from "../api/auth";
+import { confirmRegistration, recoverAccount, registerRequest, resendVerification } from "../api/auth";
 import { useTheme } from "../context/ThemeContextValue";
 import { validatePasswordStrength, getPasswordChecks, MIN_PASSWORD_LENGTH } from "../utils/password";
 import { Logo, Wordmark } from "../components/brand/Logo";
@@ -11,19 +11,21 @@ import { CaptchaWidget } from "../components/CaptchaWidget";
 import { captchaConfigured } from "../api/captcha";
 import { isRateLimited, rateLimitMessageFrom } from "../api/notify";
 
-type Mode = "register" | "resend" | "confirm";
+type Mode = "register" | "resend" | "confirm" | "recover";
 
 const titles: Record<Mode, string> = {
   register: "Crear cuenta",
   resend: "Reenviar enlace",
   confirm: "Completar registro",
+  recover: "Recuperar cuenta",
 };
 
 export default function Register({ mode = "register" }: { mode?: Mode }) {
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const { hash } = useLocation();
-  const isConfirmation = mode === "confirm";
+  const isRecovery = mode === "recover";
+  const usesLink = mode === "confirm" || isRecovery;
   const token = new URLSearchParams(hash.slice(1)).get("token") ?? "";
   const validLink = /^[A-Za-z0-9_-]{43}$/.test(token);
 
@@ -42,13 +44,13 @@ export default function Register({ mode = "register" }: { mode?: Mode }) {
   const [captchaResetSignal, setCaptchaResetSignal] = useState(0);
 
   const passwordChecks = getPasswordChecks(password);
-  const captchaMissing = !isConfirmation && captchaConfigured && !captchaToken;
+  const captchaMissing = !usesLink && captchaConfigured && !captchaToken;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
 
-    if (isConfirmation) {
+    if (usesLink) {
       const weakness = validatePasswordStrength(password);
       if (!validLink || weakness || password !== confirmPassword) {
         setError(!validLink ? "Solicita un enlace nuevo." : weakness ?? "Las contraseñas no coinciden.");
@@ -63,7 +65,13 @@ export default function Register({ mode = "register" }: { mode?: Mode }) {
 
     setIsSubmitting(true);
     try {
-      if (isConfirmation) {
+      if (isRecovery) {
+        await recoverAccount(token, password);
+        setPassword("");
+        setConfirmPassword("");
+        setSubmitted(true);
+        navigate("/recover-account", { replace: true });
+      } else if (usesLink) {
         await confirmRegistration(token, name, password);
         navigate("/login?email=verified", { replace: true });
       } else {
@@ -79,13 +87,15 @@ export default function Register({ mode = "register" }: { mode?: Mode }) {
         setError(rateLimitMessageFrom(err));
       } else if (detail === "Verification email delivery is unavailable") {
         setError("El envío de correos de verificación no está disponible en este momento.");
-      } else if (!isConfirmation && (status === 400 || status === 403 || status === 503)) {
+      } else if (!usesLink && (status === 400 || status === 403 || status === 503)) {
         setError("No se pudo completar la verificación de seguridad. Inténtalo de nuevo.");
-      } else if (!isConfirmation && status === 422) {
+      } else if (!usesLink && status === 422) {
         setError("Introduce una dirección de correo válida.");
-      } else if (isConfirmation && detail === "Invalid or expired verification link") {
+      } else if (isRecovery && detail === "Invalid or expired recovery link") {
+        setError("El enlace venció o ya se usó. Pide un enlace nuevo a Administración.");
+      } else if (usesLink && detail === "Invalid or expired verification link") {
         setError("El enlace venció o ya se usó. Solicita uno nuevo si aún no tienes cuenta.");
-      } else if (isConfirmation && status === 400 && typeof detail === "string") {
+      } else if (usesLink && status === 400 && typeof detail === "string") {
         setError(detail);
       } else {
         setError("No se pudo completar la solicitud. Inténtalo de nuevo.");
@@ -122,16 +132,21 @@ export default function Register({ mode = "register" }: { mode?: Mode }) {
 
           {submitted ? (
             <p role="status" className="text-sm">
-              Si la solicitud corresponde a un registro disponible, recibirás un enlace para completar el alta.
-              Revisa también el correo no deseado.
+              {isRecovery
+                ? "Se actualizó tu contraseña y se cerraron tus sesiones anteriores."
+                : "Si la solicitud corresponde a un registro disponible, recibirás un enlace para completar el alta. Revisa también el correo no deseado."}
             </p>
-          ) : isConfirmation && !validLink ? (
-            <p className="text-sm">El enlace de verificación no es válido. Solicita uno nuevo.</p>
+          ) : usesLink && !validLink ? (
+            <p className="text-sm">
+              {isRecovery
+                ? "El enlace de recuperación no es válido. Pide uno nuevo a Administración."
+                : "El enlace de verificación no es válido. Solicita uno nuevo."}
+            </p>
           ) : (
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-              {isConfirmation ? (
+              {usesLink ? (
                 <>
-                  <div>
+                  {!isRecovery && <div>
                     <label htmlFor="name" className="block text-sm font-medium mb-1">
                       Nombre
                     </label>
@@ -144,11 +159,11 @@ export default function Register({ mode = "register" }: { mode?: Mode }) {
                       maxLength={150}
                       className="w-full px-3 py-2 rounded-lg border border-line-light dark:border-line-dark bg-surface-light dark:bg-surface-dark focus:outline-none focus:ring-2 focus:ring-accent"
                     />
-                  </div>
+                  </div>}
 
                   <div>
                     <label htmlFor="password" className="block text-sm font-medium mb-1">
-                      Contraseña
+                      {isRecovery ? "Nueva contraseña" : "Contraseña"}
                     </label>
                     <input
                       id="password"
@@ -223,11 +238,11 @@ export default function Register({ mode = "register" }: { mode?: Mode }) {
                 disabled={isSubmitting || captchaMissing}
                 className="mt-2 px-4 py-2 rounded-lg bg-accent text-white font-medium hover:opacity-90 transition disabled:opacity-50"
               >
-                {isSubmitting ? "Enviando…" : isConfirmation ? "Confirmar y crear cuenta" : "Enviar enlace"}
+                {isSubmitting ? "Enviando…" : isRecovery ? "Guardar contraseña" : usesLink ? "Confirmar y crear cuenta" : "Enviar enlace"}
               </button>
             </form>
           )}
-          {mode !== "resend" && (submitted || isConfirmation) && (
+          {!isRecovery && mode !== "resend" && (submitted || usesLink) && (
             <Link to="/resend-verification" className="mt-4 inline-block text-sm font-medium text-accent underline">
               Solicitar otro enlace
             </Link>
@@ -241,7 +256,11 @@ export default function Register({ mode = "register" }: { mode?: Mode }) {
 
         <p className="text-sm text-ink-muted-light dark:text-ink-muted-dark mt-6 text-center">
           ¿Ya tienes cuenta?{" "}
-          <Link to="/login" className="font-medium text-accent underline">
+          <Link
+            to={isRecovery && submitted ? "/login?session=password_changed" : "/login"}
+            reloadDocument={isRecovery && submitted}
+            className="font-medium text-accent underline"
+          >
             Iniciar sesión
           </Link>
         </p>
