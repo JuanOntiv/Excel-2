@@ -43,20 +43,27 @@ A full-stack personal finance management application. Track income, expenses, re
    cd <repo-name>
 ```
  
-2. Create your `.env` file at the project root (see `.env.example` for required variables: database credentials, JWT secret, token expiration settings).
+2. Create the local configuration and edit it:
+```bash
+   cp .env.example .env
+   openssl rand -hex 32
+```
+   Paste the generated value into `JWT_SECRET_KEY` in `.env`. Replace the example PostgreSQL password in both `POSTGRES_PASSWORD` and `DATABASE_URL` with the same local password. If it contains URL-special characters, URL-encode them in `DATABASE_URL`. These settings are for local development only; keep `.env` private. Compose reads it for container variables and the explicit `--env-file` below supplies healthcheck interpolation.
 3. Start all services:
 ```bash
-   docker compose -f docker/docker-compose.yml up --build
+   docker compose --env-file .env -f docker/docker-compose.yml up --build
 ```
  
 4. Seed the global categories (recommended, so new accounts have categories to work with right away):
 ```bash
-   docker compose exec backend python -m app.scripts.seed_categories
+   docker compose --env-file .env -f docker/docker-compose.yml exec backend python -m app.scripts.seed_categories
 ```
  
 5. Open the app:
    - Frontend: [http://localhost:3000](http://localhost:3000)
    - Backend API docs (Swagger): [http://localhost:8000/docs](http://localhost:8000/docs)
+
+The backend applies Alembic migrations on startup. Registration requires email verification: the example writes `.eml` files to `/tmp` inside the backend container. List them with `docker compose --env-file .env -f docker/docker-compose.yml exec backend ls -lt /tmp` and inspect the relevant message with `docker compose --env-file .env -f docker/docker-compose.yml exec backend cat /tmp/MESSAGE.eml` (replace `MESSAGE.eml` with its filename); open its verification link in the browser. This outbox is temporary and is not a production email service. For actual delivery, configure the email provider as described in `docs/SECURITY.md`. Frontend settings are optional: copy `frontend/.env.example` to `frontend/.env` when overriding the API URL or enabling Turnstile.
 ## Project Structure
  
 ```
