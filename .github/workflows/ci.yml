@@ -5,7 +5,7 @@ name: CI
 #   1. backend-tests  -> suite pytest de ci/ contra un Postgres real
 #   2. migrations     -> valida que las migraciones de Alembic apliquen y no
 #                        tengan drift respecto a los modelos
-#   3. frontend       -> lint + build de produccion del frontend
+#   3. frontend       -> pruebas, lint + build de produccion del frontend
 
 on:
   push:
@@ -119,7 +119,7 @@ jobs:
           alembic upgrade head
 
   frontend:
-    name: Frontend lint & build
+    name: Frontend tests, lint & build
     runs-on: ubuntu-latest
 
     steps:
@@ -136,9 +136,14 @@ jobs:
         working-directory: frontend
         run: npm ci
 
-      # El build (tsc -b && vite build) valida que el proyecto compile de
-      # verdad. El lint se omite a proposito: el proyecto usa idioms que el
-      # linter estricto marca, pero no afectan el funcionamiento.
+      - name: Test
+        working-directory: frontend
+        run: npm test
+
+      - name: Lint
+        working-directory: frontend
+        run: npm run lint
+
       - name: Build
         working-directory: frontend
         run: npm run build
