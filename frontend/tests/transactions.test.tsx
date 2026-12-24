@@ -46,7 +46,7 @@ function fields() {
 
 describe("formulario de transacciones", () => {
   it("crea un egreso con categoría y cartera, y actualiza el store", async () => {
-    mock.onPost("/transactions").reply(201, transaction);
+    mock.onPost("/transactions/").reply(201, transaction);
     const onClose = renderForm();
     const user = userEvent.setup();
     const f = fields();
@@ -106,7 +106,7 @@ describe("formulario de transacciones", () => {
   useCategoriesStore.setState({ items: [category], status: "ready" });
   useWalletsStore.setState({ items: [wallet], status: "ready" });
   useTransactionsStore.setState({ items: [], status: "ready" });
-  mock.onPost("/transactions").reply(201, transaction);
+  mock.onPost("/transactions/").reply(201, transaction);
   mock.onPatch("/transactions/tx").reply(200, { ...transaction, name: "Compra corregida" });
   render(<TransactionsView type="expense" />);
   const user = userEvent.setup();

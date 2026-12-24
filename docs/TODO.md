@@ -6,14 +6,14 @@ Estado revisado el 23 de diciembre de 2026. Las funciones principales están imp
 
 Leer `CLAUDE.md`, `AGENTS.md` y esta sección, consultar `git status --short` y trabajar un paso por chat. Al cerrar cada paso, anotar aquí el resultado, las comprobaciones y lo que falta.
 
-**Punto de partida.** La rama `fix/fechas-locales` contiene fechas locales, dependencias, zona horaria, auditorías obligatorias y retirada de código muerto. El CI pasó completo en `5b4509b`. Falta fusionarla en `main`. En el árbol quedan a propósito, sin commitear, `ci/terraform/` y `ci/Jenkinsfile.trash/`.
+**Punto de partida.** La rama `fix/fechas-locales` contiene fechas locales, dependencias, zona horaria, auditorías obligatorias y retirada de código muerto. El CI pasó completo en `5b4509b`. Se fusionó en `main` con el PR #8. En el árbol quedan a propósito, sin commitear, `ci/terraform/` y `ci/Jenkinsfile.trash/`.
 
 > **Decisión del 23 de diciembre de 2026.** El despliegue actual se ignora y se borrará; no hay que conciliar su base. Se hará un despliegue temporal en AWS solo para probar. El destino final es Vercel (frontend), Render (backend) y Neon (PostgreSQL), con cuentas o servicios nuevos y sin perder la facilidad de pasar a AWS. Hasta borrar el actual, fusionar en `main` todavía lo actualiza.
 
-1. **Fusionar `fix/fechas-locales`** en `main`.
+1. **`fix/fechas-locales` fusionada** en `main` (PR #8).
 2. **Backend portable: hecho el 23 de diciembre (`ebb3097`).** `backend/start.sh` migra y arranca Uvicorn en `PORT`; la imagen apaga `create_all()`; se aceptan URLs `postgres://` y contraseñas codificadas; el pool descarta conexiones cerradas; CORS solo permite localhost por defecto. Variables en `docs/SECURITY.md`.
 3. **Imagen probada en local** como en producción: base PostgreSQL 15 vacía, sin volúmenes, `ENVIRONMENT=production` y `PORT` propio. Pasaron las 159 pruebas de backend, `alembic check`, CORS y parada limpia. Quedan para cuando exista cada servicio: `FORWARDED_ALLOW_IPS`, el host `TU-API` de la CSP y la conexión real con Neon.
-4. **Desplegar temporalmente en AWS**, primero a mano y con alerta de presupuesto. Probar de extremo a extremo, documentar y destruir los recursos.
+4. **Desplegar temporalmente en AWS** siguiendo [`docs/AWS.md`](AWS.md) (EC2 con Caddy y RDS, en dos subdominios propios), primero a mano y con alerta de presupuesto. Probar de extremo a extremo, documentar y destruir los recursos.
 5. **Desplegar en Neon, Render y Vercel**: variables, Resend, CAPTCHA, cron de `run_scheduled_finances` y purga de logs. Comprobar todo antes de borrar el despliegue viejo.
 6. **Terraform, solo si compensa.** `ci/terraform/` es un ejemplo básico; decidir también sobre `ci/Jenkinsfile.trash/`, `backend/app/db/dba.py.bak` y `docs/Jenkins.md`.
 7. **Pasada de diseño y README.** Recorrer las pantallas en claro y oscuro, a 375 y 1366 px; después completar el README con capturas, arquitectura, pruebas y licencia.

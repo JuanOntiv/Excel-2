@@ -2,7 +2,7 @@ import { apiClient } from "./client";
 import type { RecurringTransaction, TransactionType, RecurringFrequency } from "../types";
 
 export async function listRecurring(params?: { skip?: number; limit?: number }): Promise<RecurringTransaction[]> {
-  const { data } = await apiClient.get<RecurringTransaction[]>("/recurring-transactions", { params });
+  const { data } = await apiClient.get<RecurringTransaction[]>("/recurring-transactions/", { params });
   return data;
 }
 
@@ -16,7 +16,7 @@ export async function createRecurring(payload: {
   auto_execute: boolean;
   category_id: string;
 }) {
-  const { data } = await apiClient.post<RecurringTransaction>("/recurring-transactions", payload);
+  const { data } = await apiClient.post<RecurringTransaction>("/recurring-transactions/", payload);
   return data;
 }
 
