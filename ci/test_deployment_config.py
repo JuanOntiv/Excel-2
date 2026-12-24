@@ -5,6 +5,8 @@ import sys
 from pathlib import Path
 
 import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.pool import NullPool
 
 from app.db.db import engine
 from app.utils.database_url import normalize_database_url
@@ -20,16 +22,17 @@ def test_provider_urls_use_the_app_driver(scheme):
 
 def test_engine_replaces_connections_closed_by_the_server():
     """Neon suspende la base por inactividad y cierra las conexiones del pool."""
+    engine.dispose()  # pool vacío: otras pruebas dejan conexiones abiertas
     with engine.connect() as conn:
         pid = conn.exec_driver_sql("SELECT pg_backend_pid()").scalar_one()
-    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as killer:
-        # Otra conexión distinta a la del pool que se va a cerrar.
-        with engine.connect() as other:
-            other_pid = other.exec_driver_sql("SELECT pg_backend_pid()").scalar_one()
-        assert pid != other_pid
-        killer.exec_driver_sql(f"SELECT pg_terminate_backend({other_pid})")
-        with engine.connect() as conn:
-            assert conn.exec_driver_sql("SELECT 1").scalar_one() == 1
+
+    # Se cierra desde fuera del pool, como haría el servidor.
+    outside = create_engine(engine.url, poolclass=NullPool, isolation_level="AUTOCOMMIT")
+    with outside.connect() as conn:
+        assert conn.exec_driver_sql(f"SELECT pg_terminate_backend({pid})").scalar_one()
+
+    with engine.connect() as conn:
+        assert conn.exec_driver_sql("SELECT pg_backend_pid()").scalar_one() != pid
 
 
 def test_alembic_accepts_url_encoded_passwords():
