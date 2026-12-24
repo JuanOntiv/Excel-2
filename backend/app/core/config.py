@@ -4,7 +4,9 @@ Lee todo desde variables de entorno, con valores por defecto solo para
 desarrollo local (NUNCA usar estos defaults en produccion).
 """
 import os
+import time
 from functools import lru_cache
+from zoneinfo import ZoneInfo
 
 from app.utils.quota import Quota
 
@@ -32,7 +34,23 @@ def _parse_quota(raw: str | None, default: str) -> Quota:
     raise ValueError(f"Cuota por defecto invalida: {default!r}")
 
 
+def _apply_timezone() -> str:
+    """Fija la zona de todo el proceso: date.today() decide recurrencias y
+    vencimientos, y las horas se guardan sin zona y el navegador las lee como
+    locales. En un servidor en UTC ambas cosas quedarían desplazadas."""
+    name = os.getenv("APP_TIMEZONE", "").strip() or "America/Mexico_City"
+    try:
+        ZoneInfo(name)
+    except (KeyError, ValueError, OSError) as exc:
+        raise RuntimeError(f"APP_TIMEZONE no es una zona horaria válida: {name!r}") from exc
+    os.environ["TZ"] = name
+    time.tzset()
+    return name
+
+
 class Settings:
+    APP_TIMEZONE: str = _apply_timezone()
+
     # --- Entorno ---
     # "development" | "production". Solo decide que se expone de mas en local
     # (Swagger); no cambia ninguna regla de negocio ni de autorizacion.

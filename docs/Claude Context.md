@@ -41,6 +41,7 @@ A full-stack personal finance manager. Success criteria: a deployed, production-
 
 11. **Currency formatting is centralized** in `src/utils/date.tsx` (`formatCurrency`), currently hardcoded to `MXN`. If this needs to change or become configurable, this is the only place to touch.
     - **Calendar dates use the helpers in the same file**: `todayKey()`, `formatDateKey()`, `parseDateOnly()`, `formatDateOnly()`. Never use `toISOString()` for "today" nor `new Date("YYYY-MM-DD")` for display: both go through UTC and shift the day in Mexico. The API returns transaction and goal dates **with** a time (`...T00:00:00`) and recurring dates without one, so slice to 10 characters before feeding an `<input type="date">`.
+    - **On the backend, `core/config.py` sets the process timezone from `APP_TIMEZONE`** (default `America/Mexico_City`), so `date.today()` and naive `datetime.now()` match the user's day regardless of the server. Token expiry uses explicit UTC. Anything new that needs "today" must run after `app.core.config` is imported.
 
 12. **In FastAPI/Starlette, a static path and a dynamic `{param}` path at the same segment depth are matched in registration order, not by specificity.** `router.get("/{transaction_id}")` will happily swallow a request to `/summary` or `/export` if it's registered first — Starlette doesn't backtrack to try a later, better-matching route. `GET /transactions/summary` was already registered after `GET /transactions/{transaction_id}` before this was noticed; when the export endpoint was added (`GET /transactions/export`), it was deliberately placed *before* `/{transaction_id}` to avoid the same trap. Any new static sub-route under an existing resource router must go above the `{id}` routes, not below.
 
@@ -119,7 +120,7 @@ A full-stack personal finance manager. Success criteria: a deployed, production-
 
 - Backend: integration tests in `ci/` against a real PostgreSQL. The suite truncates tables and drops the schema, so point `DATABASE_URL` only at a disposable database.
 - Frontend: Vitest + Testing Library in `frontend/tests/` (`npm test`).
-- `.github/workflows/ci.yml` runs three jobs on every push and PR: backend tests, Alembic upgrade/check/downgrade round-trip, and frontend tests + lint + build. `pip-audit` and `npm audit` are informational only. There is no CD: nothing deploys automatically.
+- `.github/workflows/ci.yml` runs three jobs on every push and PR: backend tests, Alembic upgrade/check/downgrade round-trip, and frontend tests + lint + build. `pip-audit` and `npm audit --omit=dev` are blocking. There is no CD: nothing deploys automatically.
 
 ## Deployment
 
