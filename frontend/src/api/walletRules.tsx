@@ -2,7 +2,7 @@ import { apiClient } from "./client";
 import type { WalletRule, WalletRuleType, TransactionType } from "../types";
 
 export async function listWalletRules(walletId?: string): Promise<WalletRule[]> {
-  const { data } = await apiClient.get<WalletRule[]>("/wallet-rules", {
+  const { data } = await apiClient.get<WalletRule[]>("/wallet-rules/", {
     params: walletId ? { wallet_id: walletId } : {},
   });
   return data;
@@ -21,7 +21,7 @@ export interface WalletRulePayload {
 }
 
 export async function createWalletRule(payload: WalletRulePayload) {
-  const { data } = await apiClient.post<WalletRule>("/wallet-rules", payload);
+  const { data } = await apiClient.post<WalletRule>("/wallet-rules/", payload);
   return data;
 }
 

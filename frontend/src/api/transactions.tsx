@@ -12,7 +12,7 @@ interface ListTransactionsParams {
 }
 
 export async function listTransactions(params: ListTransactionsParams = {}): Promise<Transaction[]> {
-  const { data } = await apiClient.get<Transaction[]>("/transactions", { params });
+  const { data } = await apiClient.get<Transaction[]>("/transactions/", { params });
   return data;
 }
 
@@ -77,7 +77,7 @@ export async function createTransaction(payload: {
   category_id: string;
   wallet_id?: string | null;
 }) {
-  const { data } = await apiClient.post<Transaction>("/transactions", payload);
+  const { data } = await apiClient.post<Transaction>("/transactions/", payload);
   return data;
 }
 
