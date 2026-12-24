@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID
 from typing import Optional
 
-from jose import jwt, JWTError
+import jwt
 from sqlmodel import Session, select
 
 from app.core.config import settings
@@ -31,7 +31,7 @@ def decode_access_token(token: str) -> tuple[UUID, int] | None:
     (expirado, firma invalida, o no es de tipo access)."""
     try:
         payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
-    except JWTError:
+    except jwt.PyJWTError:
         return None
 
     if payload.get("type") != "access":

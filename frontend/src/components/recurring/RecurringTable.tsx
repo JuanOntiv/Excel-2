@@ -1,7 +1,7 @@
 import { Fragment, useState } from "react";
 import { Pencil, Pause, Play, XCircle, Zap, ZapOff, ChevronRight } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
-import { formatCurrency } from "../../utils/date";
+import { formatCurrency, formatDateOnly } from "../../utils/date";
 import { categoryColor } from "../../utils/categoryColor";
 import type { RecurringTransaction, Category } from "../../types";
 
@@ -95,7 +95,7 @@ export function RecurringTable({ items, categories, onEdit, onPause, onResume, o
               </td>
               <td className="hidden lg:table-cell px-4 py-3 text-ink-muted-light dark:text-ink-muted-dark">{frequencyLabels[t.frequency]}</td>
               <td className="hidden lg:table-cell px-4 py-3 text-ink-muted-light dark:text-ink-muted-dark whitespace-nowrap">
-                {t.status === "cancelled" ? "—" : new Date(t.next_execution).toLocaleDateString("es-MX")}
+                {t.status === "cancelled" ? "—" : formatDateOnly(t.next_execution)}
               </td>
               <td className="hidden sm:table-cell px-4 py-3"><StatusBadge status={t.status} /></td>
               <td className="hidden xl:table-cell px-4 py-3">
@@ -180,7 +180,7 @@ export function RecurringTable({ items, categories, onEdit, onPause, onResume, o
                     <div>
                       <span className="block text-xs font-medium text-ink-muted-light dark:text-ink-muted-dark mb-1">Próxima ejecución</span>
                       <span className="text-ink-light dark:text-ink-dark">
-                        {t.status === "cancelled" ? "—" : new Date(t.next_execution).toLocaleDateString("es-MX")}
+                        {t.status === "cancelled" ? "—" : formatDateOnly(t.next_execution)}
                       </span>
                     </div>
                     <div>
@@ -216,12 +216,12 @@ export function RecurringTable({ items, categories, onEdit, onPause, onResume, o
                     </div>
                     <div>
                       <span className="block text-xs font-medium text-ink-muted-light dark:text-ink-muted-dark mb-1">Fecha de inicio</span>
-                      <span className="text-ink-light dark:text-ink-dark">{new Date(t.start_date).toLocaleDateString("es-MX")}</span>
+                      <span className="text-ink-light dark:text-ink-dark">{formatDateOnly(t.start_date)}</span>
                     </div>
                     <div>
                       <span className="block text-xs font-medium text-ink-muted-light dark:text-ink-muted-dark mb-1">Última ejecución</span>
                       <span className="text-ink-light dark:text-ink-dark">
-                        {t.last_executed ? new Date(t.last_executed).toLocaleDateString("es-MX") : "Nunca"}
+                        {t.last_executed ? formatDateOnly(t.last_executed) : "Nunca"}
                       </span>
                     </div>
                       <div className="col-span-2 sm:col-span-4">

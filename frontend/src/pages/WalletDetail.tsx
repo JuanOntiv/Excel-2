@@ -28,7 +28,7 @@ import type { TxFilters } from "../components/transactions/transactionFilters";
 import { SummaryCard } from "../components/dashboard/SummaryCard";
 import { NotificationBell } from "../components/notifications/NotificationBell";
 import { useToast } from "../context/ToastContextValue";
-import { formatCurrency, getPeriodRange, getPreviousPeriodRange, PERIOD_OPTIONS, PERIOD_COMPARISON_LABEL } from "../utils/date";
+import { formatCurrency, formatDateOnly, getPeriodRange, getPreviousPeriodRange, PERIOD_OPTIONS, PERIOD_COMPARISON_LABEL } from "../utils/date";
 import type { Transaction } from "../types";
 import type { Period } from "../utils/date";
 
@@ -347,14 +347,14 @@ export default function WalletDetail() {
         <SummaryCard
           label="Mayor ingreso"
           value={highestIncome ? formatCurrency(highestIncome.amount) : "—"}
-          subtitle={highestIncome ? `${highestIncome.name} · ${new Date(highestIncome.date).toLocaleDateString("es-MX")}` : null}
+          subtitle={highestIncome ? `${highestIncome.name} · ${formatDateOnly(highestIncome.date)}` : null}
           icon={<Trophy size={22} />}
           tone="positive"
         />
         <SummaryCard
           label="Mayor egreso"
           value={highestExpense ? formatCurrency(highestExpense.amount) : "—"}
-          subtitle={highestExpense ? `${highestExpense.name} · ${new Date(highestExpense.date).toLocaleDateString("es-MX")}` : null}
+          subtitle={highestExpense ? `${highestExpense.name} · ${formatDateOnly(highestExpense.date)}` : null}
           icon={<Trophy size={22} />}
           tone="negative"
         />

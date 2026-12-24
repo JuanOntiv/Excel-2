@@ -3,7 +3,6 @@ from uuid import UUID
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi._compat.main import _model_dump
 from sqlmodel import Session, select
 
 from app.db.db import get_session

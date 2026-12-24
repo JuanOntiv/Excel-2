@@ -9,6 +9,7 @@ import sqlmodel.sql.sqltypes
 # Importar el paquete de modelos registra todas las tablas en
 # SQLModel.metadata, necesario para el autogenerate de Alembic.
 import app.models  # noqa: F401
+from app.utils.database_url import normalize_database_url
 
 config = context.config
 
@@ -31,7 +32,10 @@ target_metadata = SQLModel.metadata
 
 database_url = os.getenv("DATABASE_URL")
 if database_url:
-	config.set_main_option("sqlalchemy.url", database_url)
+	# configparser interpola `%`, que aparece en contraseñas codificadas.
+	config.set_main_option(
+		"sqlalchemy.url", normalize_database_url(database_url).replace("%", "%%")
+	)
 
 
 def render_item(type_, obj, autogen_context):

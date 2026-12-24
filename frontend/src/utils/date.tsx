@@ -1,5 +1,23 @@
-function formatDate(d: Date): string {
-  return d.toISOString().split("T")[0]; // YYYY-MM-DD
+// Día local en YYYY-MM-DD. toISOString() convierte a UTC y, por la tarde en
+// México, devuelve el día siguiente.
+export function formatDateKey(d: Date): string {
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
+export function todayKey(): string {
+  return formatDateKey(new Date());
+}
+
+// Para fechas de calendario de la API, con o sin hora. new Date("YYYY-MM-DD")
+// las interpreta en UTC y al oeste de Greenwich muestra el día anterior.
+export function parseDateOnly(value: string): Date {
+  return new Date(value.slice(0, 10) + "T00:00:00");
+}
+
+export function formatDateOnly(value: string, options?: Intl.DateTimeFormatOptions): string {
+  return parseDateOnly(value).toLocaleDateString("es-MX", options);
 }
 
 // ---------------------------------------------------------------------------
@@ -81,7 +99,7 @@ function periodStart(from: Date, period: Period): Date {
 export function getPeriodRange(period: Period): PeriodRange {
   const end = new Date();
   const start = periodStart(end, period);
-  return { start_date: formatDate(start), end_date: formatDate(end) };
+  return { start_date: formatDateKey(start), end_date: formatDateKey(end) };
 }
 
 // Rango del periodo INMEDIATAMENTE anterior (para comparar): misma duración,
@@ -90,11 +108,11 @@ export function getPeriodRange(period: Period): PeriodRange {
 export function getPreviousPeriodRange(period: Period): PeriodRange | null {
   if (period === "all") return null;
 
-  const currentStart = new Date(getPeriodRange(period).start_date + "T00:00:00");
+  const currentStart = parseDateOnly(getPeriodRange(period).start_date);
   const end = addDays(currentStart, -1);
   const start = periodStart(end, period);
 
-  return { start_date: formatDate(start), end_date: formatDate(end) };
+  return { start_date: formatDateKey(start), end_date: formatDateKey(end) };
 }
 
 export function formatCurrency(amount: number): string {

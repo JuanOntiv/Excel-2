@@ -36,7 +36,7 @@ jobs:
 
     env:
       DATABASE_URL: postgresql+psycopg2://postgres:postgres@localhost:5432/finanzas_test
-      JWT_SECRET_KEY: test-secret-key-ci
+      JWT_SECRET_KEY: test-secret-key-only-for-ci-32-bytes-min
       ACCESS_TOKEN_EXPIRE_MINUTES: "15"
       REFRESH_TOKEN_EXPIRE_DAYS: "30"
 
@@ -57,12 +57,9 @@ jobs:
       - name: Run pytest
         run: pytest ci -v
 
-      # Auditoria de dependencias. Arranca con continue-on-error: el objetivo
-      # de esta primera version es tener visibilidad, no bloquear merges por un
-      # CVE de una transitiva que igual no aplica. Cuando el ruido este bajo
-      # control, quitar el flag para que falle de verdad.
+      # Bloquea el merge si una dependencia tiene una vulnerabilidad conocida.
+      # Si un aviso no aplica, ignorarlo por ID con --ignore-vuln y su motivo.
       - name: Audit Python dependencies (pip-audit)
-        continue-on-error: true
         run: |
           pip install pip-audit
           pip-audit -r backend/requirements.txt
@@ -148,9 +145,8 @@ jobs:
         working-directory: frontend
         run: npm run build
 
-      # Mismo criterio que pip-audit: informativo por ahora. --omit=dev porque
-      # lo que se despliega es el bundle, no las herramientas de build.
+      # Tambien bloquea. --omit=dev porque lo que se despliega es el bundle,
+      # no las herramientas de build.
       - name: Audit npm dependencies
         working-directory: frontend
-        continue-on-error: true
         run: npm audit --omit=dev

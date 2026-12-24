@@ -1,7 +1,9 @@
 from sqlmodel import SQLModel, Session, create_engine
 from app.core.config import settings
 
-engine = create_engine(settings.DATABASE_URL, echo=False)
+# pre_ping: Neon (y cualquier proxy con timeout) cierra conexiones inactivas;
+# sin esto, la primera petición tras una pausa fallaría con 500.
+engine = create_engine(settings.DATABASE_URL, echo=False, pool_pre_ping=True)
 
 
 def init_db() -> None:
