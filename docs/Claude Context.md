@@ -22,9 +22,9 @@ A full-stack personal finance manager. Success criteria: a deployed, production-
 
 4. **The user's email field is `mail`, not `email`.** Ties into `User`, `TokenResponse`, login body, etc.
 
-5. **User profile endpoint is `GET /users/me`, not `/auth/me`.** Registration is `POST /users/register`, not `/auth/register`.
+5. **User profile endpoint is `GET /users/me`, not `/auth/me`.** Registration is `POST /users/register`, not `/auth/register`, and it only takes `{mail}`: the account is created later by `POST /users/verify-email` (see gotcha #21).
 
-6. **The wallet "default" concept is resolved — it's a real row, not purely implicit.** `create_default_wallet()` (`app/services/wallets.py`) runs once at registration and materializes an actual `Wallet` row (name "General", `is_default=True`). `GET /wallets` returns it alongside custom wallets; `Wallets.tsx` renders it with a star icon, no delete button, and no rules panel (rules don't apply to it — it's not rule-assignable, it's just "everything"). Its balance is still computed on the fly from transactions, never cached on the row. Only one `is_default=True` row should ever exist per user — don't add a second path that creates one.
+6. **The wallet "default" concept is resolved — it's a real row, not purely implicit.** `create_default_wallet()` (`app/services/wallets.py`) runs once when the emailed registration link is confirmed (`services/email_verification.py`) and materializes an actual `Wallet` row (name "General", `is_default=True`). `GET /wallets` returns it alongside custom wallets; `Wallets.tsx` renders it with a star icon, no delete button, and no rules panel (rules don't apply to it — it's not rule-assignable, it's just "everything"). Its balance is still computed on the fly from transactions, never cached on the row. Only one `is_default=True` row should ever exist per user — don't add a second path that creates one.
 
 7. **Category visibility (`is_hidden`) is NOT a column on `Category`.** It lives in a separate `UserCategoryPreference` table (`user_category_preferences`), keyed by `(user_id, category_id)`, because `Category` rows can be **global** (`user_id = null`, shared across all users) — putting `is_hidden` directly on `Category` would hide it for every user at once. This was caught and fixed before it shipped; don't reintroduce it. Same table also holds `color` (per-user custom color for a category, including global ones).
 
@@ -34,12 +34,13 @@ A full-stack personal finance manager. Success criteria: a deployed, production-
 
 9. **Recurring transactions have their own domain vocabulary**, distinct from regular transactions — don't reuse `TransactionsView` patterns for them:
    - `status`: active / paused / cancelled (cancel = soft business state, distinct from `is_active` hard soft-delete)
-   - `auto_execute`: if true, `POST /recurring-transactions/execute-pending` (called automatically on login, see `AuthContext.login`) creates the actual `Transaction` once `next_execution` is due. If false, it sits in "pending confirmation" (`GET /recurring-transactions/pending-confirmation/list`) until the user manually confirms via `POST /{id}/execute`.
+   - `auto_execute`: if true, `POST /recurring-transactions/execute-pending` (called automatically on login, see `AuthContext.login`) creates the actual `Transaction` once `next_execution` is due. If false, it sits in "pending confirmation" (`GET /recurring-transactions/pending-confirmation/list`) until the user confirms **or skips that specific date** via `POST /{id}/resolve-pending` (`{due_date, skip}`). A `due_date` that no longer matches `next_execution` returns 409, so a stale tab can't resolve the wrong date. `POST /{id}/execute` remains the separate "execute now" action.
    - Editing type/frequency/start_date on an existing recurring transaction is currently **disabled** in the frontend form — changing those mid-flight raises unresolved questions about how `next_execution` should be recalculated. If asked to enable this, get an explicit decision on that recalculation behavior first.
 
 10. **Wallet rules (`WalletRule`) are polymorphic by `rule_type`.** Only the fields relevant to the chosen `rule_type` (`Category`, `TransactionType`, `Keyword`, `DateRange`, `AmountRange`) are populated; the rest stay null. The frontend form switches visible fields based on `rule_type` and disables changing `rule_type` on an existing rule (same reasoning as #9 — mixing stale fields from a different rule_type is a footgun). The backend validates this server-side in `_validate_rule_fields`.
 
 11. **Currency formatting is centralized** in `src/utils/date.tsx` (`formatCurrency`), currently hardcoded to `MXN`. If this needs to change or become configurable, this is the only place to touch.
+    - **Calendar dates use the helpers in the same file**: `todayKey()`, `formatDateKey()`, `parseDateOnly()`, `formatDateOnly()`. Never use `toISOString()` for "today" nor `new Date("YYYY-MM-DD")` for display: both go through UTC and shift the day in Mexico. The API returns transaction and goal dates **with** a time (`...T00:00:00`) and recurring dates without one, so slice to 10 characters before feeding an `<input type="date">`.
 
 12. **In FastAPI/Starlette, a static path and a dynamic `{param}` path at the same segment depth are matched in registration order, not by specificity.** `router.get("/{transaction_id}")` will happily swallow a request to `/summary` or `/export` if it's registered first — Starlette doesn't backtrack to try a later, better-matching route. `GET /transactions/summary` was already registered after `GET /transactions/{transaction_id}` before this was noticed; when the export endpoint was added (`GET /transactions/export`), it was deliberately placed *before* `/{transaction_id}` to avoid the same trap. Any new static sub-route under an existing resource router must go above the `{id}` routes, not below.
 
@@ -52,11 +53,13 @@ A full-stack personal finance manager. Success criteria: a deployed, production-
 
 14. **The in-memory cache goes stale on server-side cascades, and it fails silently. Three known cascades — look for more before adding a mutation.**
     - **Wallet rules → transaction assignments.** Creating/editing a rule runs `recalculate_assignments_for_rule`, which rewrites `transaction_wallets` for **every** transaction the user owns; deleting runs `remove_assignments_for_rule`. None of that touches the transaction rows themselves, so nothing signals the frontend. `WalletRulesPanel` therefore calls `useTransactionsStore.getState().refresh()` after every rule mutation. This was a real shipped bug: WalletDetail showed the wrong movements until a page reload.
-    - **Transactions → goal progress/status.** Writing a transaction changes every goal's computed progress, and `evaluate_goal_completions` can flip a goal to `ACHIEVED`/`FAILED` on the spot. `transactionsStore`'s create/update/remove call `useGoalsStore.getState().revalidate()` (a silent refetch that doesn't flash a loading state).
-    - **Recurring execution → transactions (→ goals).** `POST /recurring-transactions/{id}/execute` and `POST /execute-pending` both run `_execute_one`, which inserts a real `Transaction`, runs `assign_wallets_for_transaction`, and advances `next_execution`; `execute-pending` additionally runs `evaluate_goal_completions` + `flag_expired_goals`. `recurringStore.executeNow` therefore refreshes transactions and revalidates goals. `AuthContext.login` does the same after `executePending()` resolves, but **only when `executed > 0`**, and it `await`s `bootstrap()` before `refresh()`: transactions load in batches, and two concurrent loads can interleave their `set`s and duplicate rows. This was a real (unreported) bug for months — confirming a pending recurrence left the new movement invisible until a page reload.
+    - **Transactions → goal progress/status.** Writing a transaction changes every goal's computed progress and its `can_close` flag. It does **not** change the goal's status (see gotcha #15). `transactionsStore`'s create/update/remove call `useGoalsStore.getState().revalidate()` (a silent refetch that doesn't flash a loading state).
+    - **Recurring execution → transactions (→ goals).** `POST /recurring-transactions/{id}/execute` and `POST /execute-pending` (plus `POST /{id}/resolve-pending` when not skipping) all run `execute_one` (`services/recurring_transactions.py`), which inserts a real `Transaction`, runs `assign_wallets_for_transaction`, and advances `next_execution`; `execute-pending` additionally runs `flag_expired_goals`. `recurringStore.executeNow` and `resolvePending` (unless skipping) therefore refresh transactions and revalidate goals. `AuthContext.login` does the same after `executePending()` resolves, but **only when `executed > 0`**, and it `await`s `bootstrap()` before `refresh()`: transactions load in batches, and two concurrent loads can interleave their `set`s and duplicate rows. This was a real (unreported) bug for months — confirming a pending recurrence left the new movement invisible until a page reload.
     - The general rule: if a backend write has effects **beyond the row being written**, the store holding those other rows must be invalidated explicitly. Grep the service layer for what a route calls before assuming a mutation is local.
 
-15. **Goal progress is computed server-side and must stay there.** `GET /goals/` returns it inline (`GoalProgressRead`, a superset of `GoalRead`) — previously the frontend chained a `GET /goals/{id}/progress` per goal, an N+1 of round-trips. It is tempting to recompute progress in the browser from the transactions store (all the inputs are now available, including `wallet_ids`), and this was explicitly considered and rejected: the semantics in `services/goals.py` (`is_on_track` per `goal_type`, the wallet/category scoping) also drive status transitions and notifications, so a client-side copy would drift and report wrong numbers without ever erroring. Keep one source of truth.
+15. **Goal progress is computed server-side and must stay there.** `GET /goals/` returns it inline (`GoalProgressRead`, a superset of `GoalRead`) — previously the frontend chained a `GET /goals/{id}/progress` per goal, an N+1 of round-trips. It is tempting to recompute progress in the browser from the transactions store (all the inputs are now available, including `wallet_ids`), and this was explicitly considered and rejected: the semantics in `services/goals.py` (`is_on_track` per `goal_type`, the wallet/category scoping) also drive closing and notifications, so a client-side copy would drift and report wrong numbers without ever erroring. Keep one source of truth.
+    - **Reaching a target no longer closes a goal.** `evaluate_goal_completions` was removed on purpose; don't reintroduce it. The server returns `can_close` (target reached, or limit exceeded for `expense_limit`), the UI shows a persistent notice, and the user closes it with `POST /goals/{id}/close` or leaves it open. The endpoint rechecks progress and returns 409 if it can't be closed.
+    - The only automatic close is `flag_expired_goals`, once `end_date` has passed. It runs from `execute-pending` (login) and from `python -m app.scripts.run_scheduled_finances`, which is meant for an external cron that is not configured yet.
 
 16. **`TransactionRead` has two wallet fields and they mean different things.** `wallet_id` = the **manual** assignment only (pre-fills the edit form). `wallet_ids` = **every** associated wallet, manual + rule-derived — this is what `GET /transactions?wallet_id=` actually matches on server-side, so it's the one client-side wallet filtering must use (`byWallet` in `store/selectors.ts`). Filtering the cache by `wallet_id` would silently drop every rule-assigned transaction.
 
@@ -73,13 +76,24 @@ A full-stack personal finance manager. Success criteria: a deployed, production-
     - `POST /recurring-transactions/execute-pending` vive en un **router aparte** (`system_router`) para NO heredar el tier `WRITE`: se dispara en cada login, y compartir bucket haría que abrir varias pestañas fuese un DoS auto-infligido. Igual pasa con `POST /users/register`, que va en `users.public_router` porque `rate_limit` depende de `get_current_user` y el registro no tiene sesión. **Ambos se incluyen en `main.py` ANTES del router autenticado** (gotcha #12).
     - El estado vive en memoria del proceso: se pierde cuando Render duerme y se duplica en deploys solapados. Aceptado, igual que ya lo estaba para el login.
 
-19. **El captcha (Turnstile) solo va donde NO hay sesión, y viaja por cabecera.** Registro siempre; login solo tras `CAPTCHA_LOGIN_FAILURE_THRESHOLD` fallos sobre esa cuenta. En operaciones **autenticadas** sensibles no hay captcha sino **step-up de contraseña** (`DELETE /users/me` y `POST /users/{id}/reset-password` la exigen ahora): frente a una sesión secuestrada, el atacante resolvería el captcha pero no conoce la contraseña.
+19. **El captcha (Turnstile) solo va donde NO hay sesión, y viaja por cabecera.** Registro siempre; login solo tras `CAPTCHA_LOGIN_FAILURE_THRESHOLD` fallos sobre esa cuenta. En operaciones **autenticadas** sensibles no hay captcha sino **step-up de contraseña** (`DELETE /users/me` y `POST /users/{id}/account-recovery` la exigen): frente a una sesión secuestrada, el atacante resolvería el captcha pero no conoce la contraseña.
     - El token va en `X-Captcha-Token` porque `/auth/login` es form-encoded (`OAuth2PasswordRequestForm`, y hay que conservar el botón Authorize de Swagger) y `UserCreate` se comparte con validación y respuesta. Coste: no sale en el body de OpenAPI, está documentado en los docstrings.
     - **Los tokens de Turnstile son de un solo uso**: tras un submit fallido hay que resetear el widget (`resetSignal` en `CaptchaWidget.tsx`) o el siguiente intento se rechaza por duplicado. Es el error clásico de integración.
     - Fail-**open** en login (una caída de Cloudflare no puede dejar a nadie fuera de su dinero), fail-**closed** en registro.
     - `POST /auth/login` devuelve `{"detail": ..., "captcha_required": bool}` en el 401 mediante `JSONResponse` (no `raise HTTPException`, que anidaría el campo bajo `detail`). Se eligió frente a un `GET /auth/login-challenge`, que tendría que responder idéntico para correos inexistentes para no filtrar qué cuentas existen.
 
 20. **La política de contraseña ya no es solo composición.** `validate_password_strength(password, *, context=(...))` valida además el límite de 72 bytes de bcrypt (antes lo lanzaba `hash_password` y salía como **500** en el registro público), una lista negra corta normalizada (`Password123!` → `password`) y que la contraseña no contenga el nombre ni el correo. Mínimo 10 caracteres, no 8. **Solo afecta a contraseñas nuevas** (el login nunca valida fortaleza). Los formularios del frontend muestran `response.data.detail` en vez de un mensaje propio, porque un 400 ya no significa siempre "correo duplicado" / "contraseña actual incorrecta". Los seeds usan `Prueba#2026x` porque `Demo1234!` incumple varias reglas a la vez.
+
+21. **Verificación de correo y recuperación de cuentas: enlaces de un solo uso, nunca contraseñas fijadas por un admin.**
+    - `POST /users/{id}/reset-password` **ya no existe**. Administración solicita un enlace con `POST /users/{id}/account-recovery` (exige su propia contraseña) y el titular elige la contraseña en `/recover-account` (`POST /auth/recover-account`). Admite cuentas inactivas y de otros administradores, y no reactiva la cuenta.
+    - Solo funciona con `User.email_verified = True`; si no, 409. Todas las cuentas anteriores a la migración `81f04fd10c77` quedan en `False`. Cambiar el correo del perfil lo vuelve `False` e invalida el enlace pendiente.
+    - `User.recovery_version` va dentro del JWT de acceso y `get_current_user` la compara: por eso el canje invalida también los access tokens ya emitidos, no solo los refresh. `create_access_token` exige pasarla.
+    - Los tokens viajan en el **fragmento** de la URL (`#token=`), vencen a los 30 minutos y en BD solo se guarda su hash. No los pases a query string ni a logs.
+    - `services/email_delivery.py` elige transporte con `EMAIL_PROVIDER`: `outbox` (archivos `.eml` en `EMAIL_TEST_OUTBOX`, desactivado en producción) o `resend` (`RESEND_API_KEY` + `EMAIL_FROM`). Sin proveedor configurado, el registro responde 503. La entrega real con Resend sigue sin probarse.
+
+22. **Notificaciones de movimientos y fallos.** Crear, editar o eliminar un movimiento genera un aviso mediante `notify_transaction`, en la **misma transacción de BD** que la escritura; por eso `assign_wallets_for_transaction` se llama ahí con `commit=False`. Las ediciones sin cambios no avisan. Los fallos automáticos avisan una vez por recurrencia y fecha: la deduplicación vive en `RecurringFailureNotice`, no en la notificación, para que descartarla no la haga reaparecer. Un `NotificationType` nuevo exige migración del ENUM, el tipo en `types/index.ts` y su entrada en `TYPE_META` (`NotificationBell.tsx`).
+
+23. **Los hooks de contexto se importan de `context/*ContextValue.ts`** (`useAuth`, `useTheme`, `useToast`, `useConfirm`, `useNotifications`); los `*Context.tsx` solo exportan el provider y tipos. Igual con `transactionFilters.ts` frente a `TransactionFilters.tsx`. Es lo que exige `react-refresh`, y el lint bloquea el CI.
 
 ## Known backend bugs found & fixed during frontend integration
 
@@ -97,11 +111,19 @@ A full-stack personal finance manager. Success criteria: a deployed, production-
 - **A session could be killed by a network blip, and a revoked account could keep one alive — opposite failures, both fixed 2026-08-02.** Four separate holes, all in the same flow:
   - `api/client.tsx` treated **any** refresh failure as "session expired" and wiped the tokens. The backend runs on Render's free tier, which sleeps the service, so a cold start (timeout/5xx) routinely logged people out mid-session. Now only a 401/403 *from `/auth/refresh`* — or having no refresh token at all — counts as definitive; transient failures propagate as normal errors and the next 401 retries.
   - `POST /auth/refresh` only validated the token row, never `user.is_active`. A deactivated user kept minting access tokens for up to 30 days; since `get_current_user` *does* reject inactive users, the frontend landed in a limbo (401 on everything → refresh OK → 401 again → rejected silently, never redirected). The refresh now loads the user, and on inactive revokes the whole token family and 401s with the **same generic detail** (distinguishing it would leak that the account exists but is suspended). The interceptor also force-logs-out on a second 401 after a successful refresh — safe because admin routes answer 403, not 401.
-  - Neither deactivation path (`DELETE /users/me`, `DELETE /users/{id}/deactivate`) nor `POST /users/me/change-password` called `revoke_all_user_tokens` — only the admin password reset did. All three do now. Changing your own password therefore kills your *current* session too (deliberate: the use case is "someone got into my account"), so `Settings.tsx` logs out and redirects to `/login?session=password_changed` instead of leaving a session that starts failing 15 minutes later.
+  - Neither deactivation path (`DELETE /users/me`, `DELETE /users/{id}/deactivate`) nor `POST /users/me/change-password` called `revoke_all_user_tokens` — only the admin password reset (since replaced by recovery links, gotcha #21) did. All three do now. Changing your own password therefore kills your *current* session too (deliberate: the use case is "someone got into my account"), so `Settings.tsx` logs out and redirects to `/login?session=password_changed` instead of leaving a session that starts failing 15 minutes later.
   - Refresh tokens rotate, so two tabs refreshing at once sent the same token: one won, the other got a 401 on an already-revoked token and died. `client.tsx` now serializes refreshes across tabs with `navigator.locks`; a tab that finds the stored refresh token changed while it waited reuses the access token the other tab left instead of rotating again.
 - **Session lifetime is 14 days (`REFRESH_TOKEN_EXPIRE_DAYS`, bajado desde 30) and there is no idle timeout** — the login page used to claim "expiró por inactividad", which was simply false. Text now says the session is no longer valid. If real idle expiry is ever wanted, it has to be built; don't assume it exists.
 
+## Tests and CI
+
+- Backend: integration tests in `ci/` against a real PostgreSQL. The suite truncates tables and drops the schema, so point `DATABASE_URL` only at a disposable database.
+- Frontend: Vitest + Testing Library in `frontend/tests/` (`npm test`).
+- `.github/workflows/ci.yml` runs three jobs on every push and PR: backend tests, Alembic upgrade/check/downgrade round-trip, and frontend tests + lint + build. `pip-audit` and `npm audit` are informational only. There is no CD: nothing deploys automatically.
+
 ## Deployment
+
+> **Target undecided.** The notes below describe the Vercel + Render setup. `docs/TODO.md` plans AWS and still asks to confirm whether any deployment exists; check with the user before relying on either.
 
 - **Frontend on Vercel, backend on Render.** The frontend is a client-routed SPA, so Vercel needs `frontend/vercel.json` rewriting every path to `/index.html` — the Vite preset does **not** add that fallback on its own. Without it every deep link 404s (`/login`, `/dashboard`), which also broke the session-expiry redirect, since `handleSessionExpired()` navigates hard rather than through React Router. The file must live in whatever directory Vercel has set as **Root Directory**.
 - CORS origins are no longer hardcoded in `main.py`: `CORS_ALLOWED_ORIGINS` (comma-separated) plus `CORS_ALLOWED_ORIGIN_REGEX` in `core/config.py`, so Render env vars can change them without a code edit. The regex covers Vercel preview deploys, which get a fresh subdomain per branch/commit — it is anchored to the project name on purpose; `.*\.vercel\.app` would open the API to anything hosted on Vercel.
@@ -134,27 +156,28 @@ src/
 │   ├── client.tsx          # Axios instance + JWT interceptor (attach token, auto-refresh on 401, aviso global de 429)
 │   ├── notify.ts           # Puente interceptor -> toasts (setErrorNotifier) + helpers de Retry-After. Ver <ApiErrorBridge/> en App.tsx
 │   ├── captcha.ts          # Cabecera X-Captcha-Token + site key. Ver components/CaptchaWidget.tsx y gotcha #19
-│   ├── auth.tsx            # login (form-encoded!), refresh, logout, register
-│   ├── users.tsx           # profile update, account deactivation
-│   ├── admin.tsx           # is_admin-only: list/deactivate/reactivate users, reset a user's password
+│   ├── auth.tsx            # login (form-encoded!), refresh, logout, register, resend/confirm verification, recoverAccount
+│   ├── users.tsx           # profile update, password change, logout-all, account deactivation
+│   ├── admin.tsx           # is_admin-only: list/deactivate/reactivate users, request an account recovery link
 │   ├── categories.tsx       # CRUD + /preferences endpoint (hide/color)
 │   ├── transactions.tsx     # CRUD, filtered by type/category/wallet/date; exportTransactions() downloads CSV/XLSX blobs from GET /transactions/export
-│   ├── recurring.tsx        # CRUD + pause/resume/execute/execute-pending
+│   ├── recurring.tsx        # CRUD + pause/resume/execute/resolve-pending/execute-pending
 │   ├── wallets.tsx          # CRUD
 │   ├── walletRules.tsx      # CRUD, polymorphic payload by rule_type
-│   └── goals.tsx            # CRUD; listGoals() returns progress inline (current_amount/percentage/is_on_track), computed server-side
+│   └── goals.tsx            # CRUD + close/cancel; listGoals() returns progress inline (current_amount/percentage/is_on_track/can_close), computed server-side
 ├── store/                # Zustand, in-memory only. THE data layer — components read from here, not from api/. See gotchas #13–15.
 │   ├── transactionsStore.ts  # batched load (500/page), status idle|loading|partial|ready|error; CRUD mutates in place + invalidates goals
 │   ├── categoriesStore.ts    # always holds the superset (include_hidden=true); consumers filter !is_hidden client-side
 │   ├── walletsStore.ts       # plain list; WalletDetail resolves a single wallet out of it instead of GET /wallets/{id}
 │   ├── goalsStore.ts         # goals WITH server-computed progress; revalidate() = silent refetch for cross-store invalidation
-│   ├── recurringStore.ts     # recurrencias; carga en lotes de 500 (sin estado "partial"), executeNow() invalida transacciones+metas
+│   ├── recurringStore.ts     # recurrencias; carga en lotes de 500 (sin estado "partial"), executeNow()/resolvePending() invalidan transacciones+metas
 │   └── selectors.ts          # pure filters over the arrays: byType, byWallet (uses wallet_ids!), byPeriod, summarize,
 │                               pendingConfirmation (recurrentes que esperan confirmación — reemplaza un endpoint)
 ├── context/                # UI concerns only — no entity data lives here (that's store/)
 │   ├── AuthContext.tsx     # user, login, logout, refreshUser — fires executePending() on login, reset()s every store on logout
 │   ├── ThemeContext.tsx    # light/dark toggle, persisted to localStorage + <html class="dark">
 │   └── ToastContext / ConfirmContext / NotificationContext
+│                             (each has a *ContextValue.ts sibling holding the hook — import from there, gotcha #23)
 ├── hooks/                  # Thin read-only views over store/ — none of these fetch anymore
 │   ├── useTransactionsByType.tsx   # period-scoped slice + previous-period comparison, behind TransactionsView
 │   ├── useAllTransactionsByType.tsx # unscoped slice by type, behind the history table
@@ -172,12 +195,13 @@ src/
 │   ├── categories/         # CategoryFormModal
 │   ├── wallets/            # WalletFormModal, WalletRuleFormModal, WalletRulesPanel
 │   ├── goals/              # GoalFormModal
-│   ├── admin/              # ResetPasswordModal
+│   ├── admin/              # AccountRecoveryModal
 │   ├── brand/              # Logo.tsx (<Logo> = the image, <Wordmark> = the app name) + logo.png. See gotcha #17.
 │   ├── CaptchaWidget.tsx   # Turnstile por <script> + render explícito, sin dependencia npm. Sin site key devuelve null (dev/CI).
 │   └── dashboard/          # SummaryCard, MonthlyTrendChart, ExpenseDonut, panels.tsx (GoalsPreview, WalletsPreview, RecentTransactionsPreview)
 ├── pages/                  # One per route; most are thin wrappers around the components above. Includes
-│                             Admin.tsx (behind AdminRoute), Goals.tsx, NotFound.tsx (catch-all "*" route).
+│                             Admin.tsx (behind AdminRoute), Goals.tsx, Register.tsx (also serves
+│                             /resend-verification, /verify-email and /recover-account through its `mode` prop), NotFound.tsx (catch-all "*" route).
 ├── routes/
 │   ├── ProtectedRoute.tsx  # Redirects to /login if not authenticated
 │   ├── PublicOnlyRoute.tsx # Redirects away from /login,/register if already authenticated
