@@ -1,22 +1,94 @@
+import re
 from datetime import datetime
 from uuid import UUID
-from typing import List
+from typing import Annotated, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request, status
+from pydantic import BaseModel, StringConstraints, field_validator
 from sqlmodel import Session, select
 
 from app.db.db import get_session
-from app.models.users import User, UserCreate, UserUpdate, UserRead
+from app.models.users import User, UserUpdate, UserRead
 from app.models.logs import LogAction, LogLevel
 from app.utils.password import hash_password, verify_password, validate_password_strength
 from app.auth.dependencies import get_current_user
 from app.auth.dependencies_admin import get_current_admin
 from app.auth.jwt import revoke_all_user_tokens
 from app.utils.logs_decorator import log_action
-from app.services.wallets import create_default_wallet
+from app.services.account_recovery import issue_recovery_link, remove_recovery_link
+from app.services.email_delivery import EmailDeliveryError, email_delivery_configured
+from app.services.email_verification import (
+    InvalidVerificationToken,
+    confirm_registration,
+    prepare_registration,
+    request_verification,
+)
+from app.core.rate_limits import Tier, public_rate_limit, rate_limit
+from app.models.notifications import NotificationType
+from app.services.captcha import verify_captcha
+from app.services.notifications import create_notification
+from app.services.security_events import client_ip, record_security_event
 
-router = APIRouter(prefix="/users", tags=["Users"])
+# Cuota de escritura para TODO el router. La dependencia ignora GET/HEAD/OPTIONS
+# (ver core/rate_limits.py), asi que declararla aqui no toca ninguna lectura.
+router = APIRouter(prefix="/users", tags=["Users"], dependencies=[Depends(rate_limit(Tier.WRITE))])
+
+# Las rutas públicas usan cuota por IP y se incluyen antes del router autenticado.
+public_router = APIRouter(
+    prefix="/users",
+    tags=["Users"],
+    dependencies=[Depends(public_rate_limit(Tier.PUBLIC))],
+)
+email_verification_router = APIRouter(
+    prefix="/users",
+    tags=["Users"],
+    dependencies=[Depends(public_rate_limit(Tier.EMAIL_VERIFICATION))],
+)
+
+_MAIL_PATTERN = re.compile(
+    r"[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+)*"
+    r"@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+"
+    r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?"
+)
+
+
+class RegistrationEmailRequest(BaseModel):
+    mail: Annotated[str, StringConstraints(strip_whitespace=True, max_length=150)]
+
+    @field_validator("mail")
+    @classmethod
+    def validate_mail(cls, mail: str) -> str:
+        if not _MAIL_PATTERN.fullmatch(mail) or len(mail.split("@", 1)[0]) > 64:
+            raise ValueError("Invalid email address")
+        return mail
+
+
+class ConfirmRegistrationRequest(BaseModel):
+    token: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$")]
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150)]
+    password: str
+
+
+def require_registration_captcha(
+    request: Request,
+    session: Session = Depends(get_session),
+    captcha_token: Optional[str] = Header(None, alias="X-Captcha-Token"),
+) -> None:
+    verify_captcha(
+        captcha_token,
+        client_ip(request),
+        fail_open=False,
+        session=session,
+        request=request,
+    )
+
+
+def require_email_delivery() -> None:
+    if not email_delivery_configured():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Verification email delivery is unavailable",
+        )
 
 
 class ChangePasswordRequest(BaseModel):
@@ -24,8 +96,19 @@ class ChangePasswordRequest(BaseModel):
     new_password: str
 
 
-class AdminResetPasswordRequest(BaseModel):
-    new_password: str
+class RequestAccountRecovery(BaseModel):
+    current_password: str
+
+
+class DeactivateAccountRequest(BaseModel):
+    """Step-up para dar de baja la cuenta.
+
+    Antes este endpoint no pedia nada: con una sesion secuestrada bastaba un
+    DELETE para tumbar la cuenta. Un captcha aqui no serviria de nada (quien ya
+    tiene la sesion tambien lo resolveria); lo que corta el ataque es volver a
+    pedir la contrasena, que el atacante no tiene.
+    """
+    current_password: str
 
 
 # Estas rutas devuelven un dict de mensaje (no la entidad), asi que el
@@ -34,46 +117,42 @@ def _own_password_detail(result, kwargs):
     return "Contraseña de la cuenta"
 
 
-def _reset_password_detail(result, kwargs):
-    session = kwargs.get("session")
-    user_id = kwargs.get("user_id")
-    if session is None or user_id is None:
-        return None
-    user = session.get(User, user_id)
-    return f'Contraseña de "{user.name}"' if user else None
-
-
-@router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
-@log_action(action=LogAction.CREATE, table="users")
+@public_router.post(
+    "/register",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(require_registration_captcha), Depends(require_email_delivery)],
+)
 def register_user(
-    user_data: UserCreate,
+    body: RegistrationEmailRequest,
+    background_tasks: BackgroundTasks,
     session: Session = Depends(get_session),
 ):
-    existing_user = session.exec(select(User).where(User.mail == user_data.mail)).first()
-    if existing_user:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Email already registered",
-        )
+    """Solicita un enlace para completar el alta."""
+    prepare_registration(body.mail, session)
+    background_tasks.add_task(request_verification, body.mail)
+    return {"message": "If eligible, a verification email will be sent."}
 
+
+@email_verification_router.post(
+    "/resend-verification",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(require_registration_captcha), Depends(require_email_delivery)],
+)
+def resend_verification(body: RegistrationEmailRequest, background_tasks: BackgroundTasks):
+    background_tasks.add_task(request_verification, body.mail)
+    return {"message": "If eligible, a verification email will be sent."}
+
+
+@email_verification_router.post(
+    "/verify-email", response_model=UserRead, status_code=status.HTTP_201_CREATED,
+)
+def verify_email(body: ConfirmRegistrationRequest, session: Session = Depends(get_session)):
     try:
-        validate_password_strength(user_data.password)
+        return confirm_registration(body.token, body.name, body.password, session)
+    except InvalidVerificationToken:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired verification link")
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-
-    db_user = User(
-        name=user_data.name,
-        mail=user_data.mail,
-        password=hash_password(user_data.password),
-    )
-    session.add(db_user)
-    session.commit()
-    session.refresh(db_user)
-
-    # Toda cuenta arranca con una wallet default ("todos los movimientos").
-    create_default_wallet(db_user.id, session)
-
-    return db_user
 
 
 @router.get("/me", response_model=UserRead)
@@ -102,6 +181,11 @@ def update_my_profile(
     # el endpoint DELETE (soft delete) explicito.
     update_data.pop("is_active", None)
 
+    session.refresh(current_user, with_for_update=True)
+    if "mail" in update_data and update_data["mail"] != current_user.mail:
+        current_user.email_verified = False
+        remove_recovery_link(session, current_user.id)
+
     for key, value in update_data.items():
         setattr(current_user, key, value)
 
@@ -112,26 +196,37 @@ def update_my_profile(
     return current_user
 
 
-@router.post("/me/change-password", status_code=status.HTTP_200_OK)
+@router.post("/me/change-password", status_code=status.HTTP_200_OK, dependencies=[Depends(rate_limit(Tier.SENSITIVE))])
 @log_action(action=LogAction.UPDATE, table="users", detail_fn=_own_password_detail)
 def change_my_password(
+    request: Request,
     body: ChangePasswordRequest,
     session: Session = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ):
     """Cambia el password del usuario autenticado. Exige el password actual
-    y verifica que coincida antes de aplicar el nuevo."""
+    y verifica que coincida antes de aplicar el nuevo (step-up: ya lo hacia,
+    por eso aqui no se anade captcha)."""
+    session.refresh(current_user, with_for_update=True)
     if not verify_password(body.current_password, current_user.password):
+        record_security_event(
+            session,
+            action=LogAction.UPDATE,
+            detail="Cambio de contrasena rechazado: contrasena actual incorrecta",
+            user_id=current_user.id,
+            request=request,
+        )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Current password is incorrect",
         )
 
     try:
-        validate_password_strength(body.new_password)
+        validate_password_strength(body.new_password, context=(current_user.name, current_user.mail))
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
+    remove_recovery_link(session, current_user.id)
     current_user.password = hash_password(body.new_password)
     current_user.updated_at = datetime.now()
     session.add(current_user)
@@ -143,6 +238,24 @@ def change_my_password(
     # logout y redirige a /login tras el 200 (ver pages/Settings.tsx), asi que
     # el usuario no se queda con una sesion que empieza a fallar sola.
     revoke_all_user_tokens(current_user.id, session)
+
+    record_security_event(
+        session,
+        action=LogAction.UPDATE,
+        detail="Contrasena cambiada por el propio usuario",
+        user_id=current_user.id,
+        request=request,
+        commit=False,
+    )
+    create_notification(
+        session,
+        user_id=current_user.id,
+        type=NotificationType.SECURITY_PASSWORD_CHANGED,
+        title="Tu contraseña cambió",
+        message="Se cambió la contraseña de tu cuenta y se cerraron todas las sesiones. Si no fuiste tú, restablécela cuanto antes.",
+        entity_type="user",
+        entity_id=current_user.id,
+    )
     return {"message": "Password updated successfully"}
 
 
@@ -156,17 +269,44 @@ def logout_all_my_sessions(
     la sesion en cualquier otro dispositivo/navegador. El access token
     de la sesion actual sigue siendo valido hasta que expire por si solo
     (es stateless), pero ya no podra renovarse via refresh."""
-    revoke_all_user_tokens(current_user.id, session)
+    revoke_all_user_tokens(current_user.id, session, commit=False)
+    create_notification(
+        session, user_id=current_user.id, type=NotificationType.SECURITY_SESSIONS_CLOSED,
+        title="Se cerraron tus sesiones",
+        message="Se solicitó cerrar todas las sesiones de tu cuenta. Si no fuiste tú, cambia tu contraseña.",
+        entity_type="user", entity_id=current_user.id, commit=False,
+    )
+    session.commit()
     return {"message": "Logged out from all devices"}
 
 
-@router.delete("/me", status_code=status.HTTP_200_OK)
+@router.delete("/me", status_code=status.HTTP_200_OK, dependencies=[Depends(rate_limit(Tier.SENSITIVE))])
 @log_action(action=LogAction.DELETE, level=LogLevel.WARNING, table="users")
 def deactivate_my_account(
+    request: Request,
+    body: DeactivateAccountRequest,
     session: Session = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ):
-    """Soft delete: el usuario desactiva su propia cuenta."""
+    """Soft delete: el usuario desactiva su propia cuenta.
+
+    Exige la contrasena actual en el cuerpo (step-up). Es una peticion DELETE
+    con body, que es legal aunque poco habitual; la alternativa (moverlo a POST)
+    romperia la ruta publica sin ganar nada.
+    """
+    if not verify_password(body.current_password, current_user.password):
+        record_security_event(
+            session,
+            action=LogAction.DELETE,
+            detail="Baja de cuenta rechazada: contrasena incorrecta",
+            user_id=current_user.id,
+            request=request,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect",
+        )
+
     current_user.is_active = False
     current_user.updated_at = datetime.now()
     session.add(current_user)
@@ -175,11 +315,20 @@ def deactivate_my_account(
     # rechaza a los inactivos, pero revocar aqui evita dejar tokens canjeables
     # colgando si la cuenta se reactiva mas tarde.
     revoke_all_user_tokens(current_user.id, session)
+    record_security_event(
+        session,
+        action=LogAction.DELETE,
+        detail="Cuenta desactivada por su propio titular",
+        user_id=current_user.id,
+        request=request,
+    )
     return {"message": "Account deactivated successfully", "name": current_user.name}
 
 
 # =========================================================
 # ENDPOINTS DE ADMIN
+# Los que escriben llevan ademas el tier SENSITIVE: consumen su propio
+# bucket (5 cada 5 min) ademas del WRITE del router. Manda el mas estricto.
 # Requieren is_admin=True (ver app/auth/dependencies_admin.py).
 # No hay forma de auto-otorgarse este rol desde la API: se hace
 # unicamente via app/scripts/seed_admin.py.
@@ -211,9 +360,10 @@ def get_user_by_id_admin(
     return user
 
 
-@router.delete("/{user_id}/deactivate", status_code=status.HTTP_200_OK)
+@router.delete("/{user_id}/deactivate", status_code=status.HTTP_200_OK, dependencies=[Depends(rate_limit(Tier.SENSITIVE))])
 @log_action(action=LogAction.DELETE, level=LogLevel.WARNING, table="users")
 def deactivate_user_admin(
+    request: Request,
     user_id: UUID,
     session: Session = Depends(get_session),
     current_admin: User = Depends(get_current_admin),
@@ -232,10 +382,27 @@ def deactivate_user_admin(
     # Igual que en la baja propia: sin esto el usuario suspendido conservaba
     # refresh tokens canjeables.
     revoke_all_user_tokens(user.id, session)
+    record_security_event(
+        session,
+        action=LogAction.DELETE,
+        detail=f'Cuenta de "{user.name}" ({user.mail}) desactivada por el admin {current_admin.mail}',
+        user_id=current_admin.id,
+        request=request,
+        commit=False,
+    )
+    create_notification(
+        session,
+        user_id=user.id,
+        type=NotificationType.SECURITY_ACCOUNT_DEACTIVATED,
+        title="Tu cuenta fue desactivada",
+        message="Un administrador desactivó tu cuenta y cerró tus sesiones. Contacta con soporte si crees que es un error.",
+        entity_type="user",
+        entity_id=user.id,
+    )
     return {"message": "User deactivated successfully", "user_id": str(user_id), "name": user.name}
 
 
-@router.post("/{user_id}/reactivate", status_code=status.HTTP_200_OK)
+@router.post("/{user_id}/reactivate", status_code=status.HTTP_200_OK, dependencies=[Depends(rate_limit(Tier.SENSITIVE))])
 @log_action(action=LogAction.UPDATE, table="users")
 def reactivate_user_admin(
     user_id: UUID,
@@ -248,47 +415,75 @@ def reactivate_user_admin(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
+    was_inactive = not user.is_active
     user.is_active = True
     user.updated_at = datetime.now()
     session.add(user)
+    if was_inactive:
+        create_notification(
+            session, user_id=user.id, type=NotificationType.SECURITY_ACCOUNT_REACTIVATED,
+            title="Tu cuenta fue reactivada",
+            message="Un administrador reactivó tu cuenta. Si no lo esperabas, contacta con soporte.",
+            entity_type="user", entity_id=user.id, commit=False,
+        )
     session.commit()
     return {"message": "User reactivated successfully", "user_id": str(user_id), "name": user.name}
 
 
-@router.post("/{user_id}/reset-password", status_code=status.HTTP_200_OK)
-@log_action(action=LogAction.UPDATE, level=LogLevel.WARNING, table="users", detail_fn=_reset_password_detail)
-def reset_user_password_admin(
+@router.post(
+    "/{user_id}/account-recovery",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(rate_limit(Tier.SENSITIVE))],
+)
+def request_account_recovery(
+    request: Request,
     user_id: UUID,
-    body: AdminResetPasswordRequest,
+    body: RequestAccountRecovery,
     session: Session = Depends(get_session),
     current_admin: User = Depends(get_current_admin),
 ):
-    """Un admin fija una nueva contrasena para un usuario sin conocer la
-    anterior (a diferencia de POST /users/me/change-password). Revoca
-    todos los refresh tokens del usuario para forzar re-login en todos
-    sus dispositivos. No permite tocar la contrasena de OTRO admin."""
-    user = session.get(User, user_id)
-    if not user:
+    if not verify_password(body.current_password, current_admin.password):
+        record_security_event(
+            session,
+            action=LogAction.UPDATE,
+            detail="Solicitud de recuperación rechazada por contraseña de administrador incorrecta",
+            user_id=current_admin.id,
+            request=request,
+        )
+        raise HTTPException(status_code=400, detail="Current password is incorrect")
+
+    user = session.get(User, user_id, populate_existing=True, with_for_update=True)
+    if user is None:
         raise HTTPException(status_code=404, detail="User not found")
-    if user.is_admin and user.id != current_admin.id:
-        raise HTTPException(status_code=400, detail="Cannot reset another admin's password")
+    if not user.email_verified:
+        raise HTTPException(status_code=409, detail="Verified email required")
     try:
-        validate_password_strength(body.new_password)
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+        issue_recovery_link(session, user)
+    except (EmailDeliveryError, OSError, ValueError):
+        session.rollback()
+        record_security_event(
+            session,
+            action=LogAction.UPDATE,
+            detail=f"No se pudo enviar el enlace de recuperación de la cuenta {user_id}",
+            user_id=current_admin.id,
+            request=request,
+        )
+        raise HTTPException(status_code=503, detail="Recovery email delivery is unavailable") from None
 
-    user.password = hash_password(body.new_password)
-    user.updated_at = datetime.now()
-    session.add(user)
-    # revoke_all_user_tokens hace su propio commit, persistiendo tambien
-    # el cambio de password pendiente en la misma transaccion.
-    revoke_all_user_tokens(user.id, session)
-    return {"message": "Password reset successfully", "user_id": str(user_id)}
+    record_security_event(
+        session,
+        action=LogAction.UPDATE,
+        detail=f"Enlace de recuperación solicitado para la cuenta {user_id}",
+        user_id=current_admin.id,
+        request=request,
+    )
+    return {"message": "Recovery email accepted for delivery"}
 
 
-@router.delete("/{user_id}/hard", status_code=status.HTTP_200_OK)
+@router.delete("/{user_id}/hard", status_code=status.HTTP_200_OK, dependencies=[Depends(rate_limit(Tier.SENSITIVE))])
 @log_action(action=LogAction.DELETE, level=LogLevel.ERROR, table="users")
 def hard_delete_user_admin(
+    request: Request,
     user_id: UUID,
     session: Session = Depends(get_session),
     current_admin: User = Depends(get_current_admin),
@@ -351,6 +546,16 @@ def hard_delete_user_admin(
         session.delete(log)
 
     deleted_name = user.name
+    deleted_mail = user.mail
     session.delete(user)
     session.commit()
+    # Se registra DESPUES del commit: el bucle de arriba borra los logs del
+    # usuario borrado, y este evento cuelga del admin, no de el.
+    record_security_event(
+        session,
+        action=LogAction.DELETE,
+        detail=f'Borrado fisico de "{deleted_name}" ({deleted_mail}) por el admin {current_admin.mail}',
+        user_id=current_admin.id,
+        request=request,
+    )
     return {"message": "User permanently deleted", "user_id": str(user_id), "name": deleted_name}

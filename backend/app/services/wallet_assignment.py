@@ -128,6 +128,8 @@ def assign_wallets_for_transaction(
     session: Session,
     manual_wallet_id: Optional[UUID] = None,
     update_manual: bool = True,
+    *,
+    commit: bool = True,
 ) -> None:
     """Punto de entrada principal: se llama al crear o editar una
     transaccion. Resuelve tanto la asignacion manual como las reglas.
@@ -140,7 +142,8 @@ def assign_wallets_for_transaction(
         set_manual_wallet(transaction, manual_wallet_id, session)
 
     recalculate_rule_assignments_for_transaction(transaction, session)
-    session.commit()
+    if commit:
+        session.commit()
 
 
 def recalculate_assignments_for_rule(rule: WalletRule, session: Session) -> None:

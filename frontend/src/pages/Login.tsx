@@ -1,11 +1,15 @@
 
+import { isAxiosError } from "axios";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Moon, Sun } from "lucide-react";
-import { useAuth } from "../context/AuthContext";
-import { useTheme } from "../context/ThemeContext";
+import { useAuth } from "../context/AuthContextValue";
+import { useTheme } from "../context/ThemeContextValue";
 import { Logo, Wordmark } from "../components/brand/Logo";
+import { CaptchaWidget } from "../components/CaptchaWidget";
+import { captchaConfigured } from "../api/captcha";
+import { isRateLimited, rateLimitMessageFrom } from "../api/notify";
 
 export default function Login() {
   const { login } = useAuth();
@@ -15,9 +19,10 @@ export default function Login() {
   // refresh token deja de ser válido (ver api/client.tsx); Settings redirige
   // con ?session=password_changed tras un cambio de contraseña.
   const [searchParams] = useSearchParams();
+  const emailVerified = searchParams.get("email") === "verified";
   const sessionParam = searchParams.get("session");
   // Ojo con el texto: la sesión NO caduca por inactividad. Dura mientras el
-  // refresh token siga vivo (30 días) o hasta que algo lo revoque —cambio de
+  // refresh token siga vivo (14 días, REFRESH_TOKEN_EXPIRE_DAYS) o hasta que algo lo revoque —cambio de
   // contraseña, cierre en todos los dispositivos, baja de la cuenta—, así que
   // culpar a la inactividad sería mentir sobre lo que pasó.
   const sessionNotice =
@@ -31,6 +36,15 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // El captcha en el login es escalado: no se monta de entrada, solo cuando el
+  // backend contesta un 401 con `captcha_required: true` (tras varios fallos
+  // sobre esa cuenta). Quien se equivoca una vez no ve nada.
+  const [captchaRequired, setCaptchaRequired] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaResetSignal, setCaptchaResetSignal] = useState(0);
+
+  const showCaptcha = captchaRequired && captchaConfigured;
+  const captchaMissing = showCaptcha && !captchaToken;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -38,22 +52,27 @@ export default function Login() {
     setIsSubmitting(true);
 
     try {
-      await login(mail, password);
+      await login(mail, password, captchaToken);
       navigate("/dashboard");
-    } catch (err: any) {
-      if (err?.response?.status === 429) {
-        const retryAfter = Number(err.response.headers?.["retry-after"]);
-        const minutes = retryAfter ? Math.ceil(retryAfter / 60) : null;
+    } catch (err) {
+      if (isRateLimited(err)) {
         // El bloqueo es por cuenta y su duración crece con cada reincidencia,
         // así que el tiempo se toma siempre de Retry-After, no se asume fijo.
-        setError(
-          minutes
-            ? `Demasiados intentos fallidos para esta cuenta. Intenta de nuevo en ~${minutes} min.`
-            : "Demasiados intentos fallidos para esta cuenta. Intenta de nuevo más tarde."
-        );
+        // Los helpers de api/notify.ts son los mismos que usa el interceptor.
+        setError(rateLimitMessageFrom(err, "Demasiados intentos fallidos para esta cuenta"));
+      } else if (isAxiosError(err) && err.response?.status === 403) {
+        setError("No se pudo verificar que eres una persona. Reintenta la verificación.");
       } else {
         setError("Correo o contraseña incorrectos.");
       }
+      // El backend adjunta captcha_required al cuerpo del 401 en vez de
+      // exponer un endpoint aparte: menos superficie, y un endpoint tendría
+      // que responder igual para correos inexistentes para no filtrar cuáles
+      // están registrados.
+      if (isAxiosError(err) && err.response?.data?.captcha_required) setCaptchaRequired(true);
+      // Token de un solo uso: gastado el intento, hay que pedir otro.
+      setCaptchaToken(null);
+      setCaptchaResetSignal((n) => n + 1);
     } finally {
       setIsSubmitting(false);
     }
@@ -82,9 +101,9 @@ export default function Login() {
         <div className="rounded-xl border border-line-light dark:border-line-dark bg-surface-elevated-light dark:bg-surface-elevated-dark p-6 sm:p-8">
           <h1 className="text-2xl font-semibold mb-6 text-center">Iniciar sesión</h1>
 
-          {sessionNotice && !error && (
+          {(sessionNotice || emailVerified) && !error && (
             <div className="mb-4 rounded-lg border border-line-light dark:border-line-dark bg-surface-light dark:bg-surface-dark px-3 py-2 text-sm text-ink-muted-light dark:text-ink-muted-dark">
-              {sessionNotice}
+              {sessionNotice ?? "Correo confirmado. Ya puedes iniciar sesión."}
             </div>
           )}
 
@@ -117,16 +136,23 @@ export default function Login() {
               />
             </div>
 
+            {showCaptcha && (
+              <CaptchaWidget action="login" onToken={setCaptchaToken} resetSignal={captchaResetSignal} />
+            )}
+
             {error && <p className="text-sm text-negative">{error}</p>}
 
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || captchaMissing}
               className="mt-2 px-4 py-2 rounded-lg bg-accent text-white font-medium hover:opacity-90 transition disabled:opacity-50"
             >
               {isSubmitting ? "Ingresando..." : "Iniciar sesión"}
             </button>
           </form>
+          <Link to="/resend-verification" className="mt-4 inline-block text-sm font-medium text-accent underline">
+            Reenviar enlace de verificación
+          </Link>
         </div>
 
         <p className="text-sm text-ink-muted-light dark:text-ink-muted-dark mt-6 text-center">

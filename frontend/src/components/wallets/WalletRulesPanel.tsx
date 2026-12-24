@@ -5,8 +5,8 @@ import type { WalletRulePayload } from "../../api/walletRules";
 import { useCategories } from "../../hooks/useCategories";
 import { useTransactionsStore } from "../../store/transactionsStore";
 import { WalletRuleFormModal } from "./WalletRuleFormModal";
-import { useConfirm } from "../../context/ConfirmContext";
-import { useToast } from "../../context/ToastContext";
+import { useConfirm } from "../../context/ConfirmContextValue";
+import { useToast } from "../../context/ToastContextValue";
 import type { Wallet, WalletRule, Category } from "../../types";
 
 const ruleTypeLabels: Record<string, string> = {
@@ -44,7 +44,6 @@ export function WalletRulesPanel({ wallet, onClose }: { wallet: Wallet; onClose?
   const [editing, setEditing] = useState<WalletRule | null>(null);
 
   const load = useCallback(async () => {
-    setIsLoading(true);
     try {
       const rulesData = await listWalletRules(wallet.id);
       setRules(rulesData);
@@ -77,6 +76,7 @@ export function WalletRulesPanel({ wallet, onClose }: { wallet: Wallet; onClose?
   // WalletDetail y el selector de cartera mostrarían el conjunto equivocado
   // de movimientos, en silencio, hasta recargar la página.
   async function reloadAfterRuleChange() {
+    setIsLoading(true);
     await Promise.all([load(), useTransactionsStore.getState().refresh()]);
   }
 

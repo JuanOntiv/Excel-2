@@ -1,10 +1,13 @@
 // import './App.css'
+import { useEffect } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { ToastProvider } from "./context/ToastContext";
 import { ConfirmProvider } from "./context/ConfirmContext";
 import { Toaster } from "./components/ui/Toaster";
+import { useToast } from "./context/ToastContextValue";
+import { setErrorNotifier } from "./api/notify";
 import { ProtectedRoute } from "./routes/ProtectedRoute";
 import { PublicOnlyRoute } from "./routes/PublicOnlyRoute";
 import { AdminRoute } from "./routes/AdminRoute";
@@ -26,10 +29,31 @@ import Settings from "./pages/Settings";
 import NotFound from "./pages/NotFound";
 // ...
 
+/**
+ * Conecta el interceptor de axios (que vive fuera del árbol de React) con los
+ * toasts. Tiene que ir DENTRO de ToastProvider para poder usar useToast.
+ *
+ * Los mensajes de rate limit duran más que el resto: un "espera 15 minutos"
+ * que se va a los 4 segundos no lo lee nadie.
+ */
+function ApiErrorBridge() {
+  const { toast } = useToast();
+
+  useEffect(() => {
+    // `toast` es una ref estable (ver ToastContext), así que el efecto se
+    // ejecuta una sola vez y no reinstala el notifier en cada render.
+    setErrorNotifier((message) => toast.error(message, 8000));
+    return () => setErrorNotifier(null);
+  }, [toast]);
+
+  return null;
+}
+
 function App() {
   return (
     <ThemeProvider>
       <ToastProvider>
+        <ApiErrorBridge />
         <ConfirmProvider>
         <AuthProvider>
           <BrowserRouter>
@@ -54,10 +78,21 @@ function App() {
               path="/register"
               element={
                 <PublicOnlyRoute>
-                  <Register />
+                  <Register key="register" />
                 </PublicOnlyRoute>
               }
             />
+
+            <Route
+              path="/resend-verification"
+              element={<PublicOnlyRoute><Register key="resend" mode="resend" /></PublicOnlyRoute>}
+            />
+            <Route
+              path="/verify-email"
+              element={<PublicOnlyRoute><Register key="confirm" mode="confirm" /></PublicOnlyRoute>}
+            />
+
+            <Route path="/recover-account" element={<Register key="recover" mode="recover" />} />
 
             <Route
               path="/dashboard"

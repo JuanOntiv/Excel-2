@@ -8,8 +8,8 @@ import { RecurringTable } from "../components/recurring/RecurringTable";
 import { RecurringFormModal } from "../components/recurring/RecurringFormModal";
 import { PendingConfirmationBanner } from "../components/recurring/PendingConfirmationBanner";
 import { NotificationBell } from "../components/notifications/NotificationBell";
-import { useConfirm } from "../context/ConfirmContext";
-import { useToast } from "../context/ToastContext";
+import { useConfirm } from "../context/ConfirmContextValue";
+import { useToast } from "../context/ToastContextValue";
 import type { RecurringTransaction } from "../types";
 
 export default function Recurring() {
@@ -82,6 +82,18 @@ export default function Recurring() {
     }
   }
 
+  async function handlePending(t: RecurringTransaction, skip: boolean) {
+    const action = skip ? "Omitir" : "Confirmar";
+    if (!(await confirm(`¿${action} "${t.name}" del ${t.next_execution}?`))) return;
+    try {
+      await useRecurringStore.getState().resolvePending(t.id, t.next_execution, skip);
+      toast.success(skip ? "Fecha omitida." : "Movimiento registrado.");
+    } catch {
+      await useRecurringStore.getState().refresh();
+      toast.error("No se pudo procesar la fecha pendiente. Revisa la lista e inténtalo de nuevo.");
+    }
+  }
+
   if (isLoading) return <p className="text-ink-muted-light dark:text-ink-muted-dark">Cargando recurrencias...</p>;
 
   return (
@@ -100,7 +112,7 @@ export default function Recurring() {
         </div>
       </div>
 
-      <PendingConfirmationBanner pending={pending} onConfirm={handleExecuteNow} />
+      <PendingConfirmationBanner pending={pending} onConfirm={(t) => handlePending(t, false)} onSkip={(t) => handlePending(t, true)} />
 
       <RecurringTable
         items={items}

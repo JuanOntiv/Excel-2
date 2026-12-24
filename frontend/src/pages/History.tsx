@@ -155,7 +155,6 @@ export default function History() {
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
 
   const load = useCallback(async () => {
-    setIsLoading(true);
     try {
       const data = await listLogs({ skip: 0, limit: FETCH_LIMIT });
       setLogs(data);
@@ -188,14 +187,17 @@ export default function History() {
   const currentPage = Math.min(page, totalPages - 1);
   const pageItems = filtered.slice(currentPage * PAGE_SIZE, currentPage * PAGE_SIZE + PAGE_SIZE);
 
-  // Al cambiar el filtro/resultados, vuelve a la primera página.
-  useEffect(() => {
+  const [previousResults, setPreviousResults] = useState({ filters, count: logs.length });
+  if (previousResults.filters !== filters || previousResults.count !== logs.length) {
+    setPreviousResults({ filters, count: logs.length });
     setPage(0);
-  }, [filters, logs.length]);
+  }
 
-  useEffect(() => {
+  const [previousPage, setPreviousPage] = useState(currentPage);
+  if (previousPage !== currentPage) {
+    setPreviousPage(currentPage);
     setPageInput(String(currentPage + 1));
-  }, [currentPage]);
+  }
 
   function handlePageInputChange(value: string) {
     setPageInput(value);

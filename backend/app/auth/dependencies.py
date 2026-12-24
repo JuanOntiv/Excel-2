@@ -21,12 +21,13 @@ def get_current_user(
         headers={"WWW-Authenticate": "Bearer"},
     )
 
-    user_id = decode_access_token(token)
-    if user_id is None:
+    claims = decode_access_token(token)
+    if claims is None:
         raise credentials_exception
 
+    user_id, recovery_version = claims
     user = session.get(User, user_id)
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or user.recovery_version != recovery_version:
         raise credentials_exception
 
     return user

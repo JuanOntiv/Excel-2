@@ -11,8 +11,11 @@ from app.models.users import User
 from app.models.logs import LogAction, LogLevel
 from app.auth.dependencies import get_current_user
 from app.utils.logs_decorator import log_action
+from app.core.rate_limits import Tier, rate_limit
 
-router = APIRouter(prefix="/wallets", tags=["Wallets"])
+# Cuota de escritura para TODO el router. La dependencia ignora GET/HEAD/OPTIONS
+# (ver core/rate_limits.py), asi que declararla aqui no toca ninguna lectura.
+router = APIRouter(prefix="/wallets", tags=["Wallets"], dependencies=[Depends(rate_limit(Tier.WRITE))])
 
 
 @router.post("/", response_model=WalletRead, status_code=status.HTTP_201_CREATED)

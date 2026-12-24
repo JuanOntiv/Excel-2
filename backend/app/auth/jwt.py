@@ -15,18 +15,19 @@ from app.models.refresh_tokens import RefreshToken
 # ACCESS TOKEN (JWT corto, se manda en cada request)
 # =========================================================
 
-def create_access_token(user_id: UUID) -> str:
+def create_access_token(user_id: UUID, recovery_version: int) -> str:
     expire = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     payload = {
         "sub": str(user_id),
         "exp": expire,
         "type": "access",
+        "recovery_version": recovery_version,
     }
     return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
 
-def decode_access_token(token: str) -> Optional[UUID]:
-    """Devuelve el user_id si el token es valido, o None si no lo es
+def decode_access_token(token: str) -> tuple[UUID, int] | None:
+    """Devuelve el usuario y su versión de recuperación, o None
     (expirado, firma invalida, o no es de tipo access)."""
     try:
         payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
@@ -41,7 +42,7 @@ def decode_access_token(token: str) -> Optional[UUID]:
         return None
 
     try:
-        return UUID(sub)
+        return UUID(sub), payload.get("recovery_version", 0)
     except ValueError:
         return None
 
@@ -55,7 +56,7 @@ def _hash_token(raw_token: str) -> str:
     return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
 
 
-def create_refresh_token(user_id: UUID, session: Session) -> str:
+def create_refresh_token(user_id: UUID, session: Session, *, commit: bool = True) -> str:
     """Genera un refresh token random, guarda su hash en BD, y devuelve
     el valor en texto plano para entregarselo al cliente (solo esta vez)."""
     raw_token = secrets.token_urlsafe(64)
@@ -72,7 +73,8 @@ def create_refresh_token(user_id: UUID, session: Session) -> str:
         revoked=False,
     )
     session.add(db_token)
-    session.commit()
+    if commit:
+        session.commit()
 
     return raw_token
 
@@ -83,6 +85,7 @@ def get_valid_refresh_token(raw_token: str, session: Session) -> Optional[Refres
     token_hash = _hash_token(raw_token)
     db_token = session.exec(
         select(RefreshToken).where(RefreshToken.token_hash == token_hash)
+        .execution_options(populate_existing=True)
     ).first()
 
     if not db_token:
@@ -112,7 +115,7 @@ def revoke_refresh_token(raw_token: str, session: Session) -> bool:
     return True
 
 
-def revoke_all_user_tokens(user_id: UUID, session: Session) -> None:
+def revoke_all_user_tokens(user_id: UUID, session: Session, *, commit: bool = True) -> None:
     """Revoca todos los refresh tokens activos de un usuario (logout de
     todos los dispositivos)."""
     tokens = session.exec(
@@ -124,4 +127,5 @@ def revoke_all_user_tokens(user_id: UUID, session: Session) -> None:
     for t in tokens:
         t.revoked = True
         session.add(t)
-    session.commit()
+    if commit:
+        session.commit()

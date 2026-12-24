@@ -70,6 +70,7 @@ class GoalProgressRead(GoalRead):
     remaining: float
     percentage: float
     is_on_track: bool
+    can_close: bool
 
 
 class Goal(SQLModel, table=True):

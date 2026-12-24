@@ -10,6 +10,9 @@ del workflow (.github/workflows/ci.yml).
 """
 import os
 import sys
+from email import policy
+from email.parser import BytesParser
+from urllib.parse import parse_qs, urlsplit
 
 # 1) El backend debe ser importable como paquete `app` sin instalar nada:
 #    agregamos backend/ al path ANTES de importar cualquier modulo de la app.
@@ -25,6 +28,13 @@ os.environ.setdefault(
 os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-not-for-prod")
 os.environ.setdefault("ACCESS_TOKEN_EXPIRE_MINUTES", "15")
 os.environ.setdefault("REFRESH_TOKEN_EXPIRE_DAYS", "30")
+# Las cuotas y el captcha se apagan por defecto: la mayoria de los tests hacen
+# rafagas de peticiones que no tienen nada que ver con lo que prueban. Los
+# tests que SI los prueban los encienden con el fixture `rate_limits_on` /
+# monkeypatch. Tiene que quedar fijado ANTES de importar la app: app.core.config
+# lee el entorno al importar y cachea el resultado con lru_cache.
+os.environ.setdefault("RATE_LIMIT_ENABLED", "false")
+os.environ.setdefault("CAPTCHA_ENABLED", "false")
 
 import pytest
 from fastapi.testclient import TestClient
@@ -39,6 +49,9 @@ from app.main import app  # noqa: E402
 from app.models import User  # noqa: E402
 from app.utils.password import hash_password  # noqa: E402
 from app.routes.auth import login_rate_limiter  # noqa: E402
+from app.core.config import settings  # noqa: E402
+from app.core import rate_limits  # noqa: E402
+from app.utils.quota import Quota, QuotaLimiter  # noqa: E402
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -69,6 +82,35 @@ def _reset_rate_limiter():
     login_rate_limiter.clear()
     yield
     login_rate_limiter.clear()
+
+
+@pytest.fixture(autouse=True)
+def _reset_quota_limiters():
+    """Espejo de _reset_rate_limiter para las cuotas de escritura: tambien
+    guardan estado en memoria del proceso, y la clave incluye el user_id, que
+    cambia en cada test. Se limpia igualmente por si un test enciende las
+    cuotas y deja el bucket a medias."""
+    rate_limits.reset_all()
+    yield
+    rate_limits.reset_all()
+
+
+@pytest.fixture
+def rate_limits_on(monkeypatch):
+    """Enciende las cuotas y las aprieta para poder agotarlas en pocas
+    peticiones. Devuelve una funcion para ajustar el tier que interese.
+
+    RATE_LIMIT_ENABLED se lee DENTRO de la dependencia (no al importar), que es
+    justo lo que hace posible este monkeypatch.
+    """
+    monkeypatch.setattr(rate_limits.settings, "RATE_LIMIT_ENABLED", True, raising=False)
+
+    def _set(tier, limit, window_seconds=60):
+        limiter = QuotaLimiter(Quota(limit=limit, window_seconds=window_seconds))
+        monkeypatch.setitem(rate_limits._LIMITERS, tier, limiter)
+        return limiter
+
+    return _set
 
 
 @pytest.fixture
@@ -139,3 +181,37 @@ def admin(make_user):
 @pytest.fixture
 def admin_headers(admin, login):
     return login(admin["mail"], admin["password"])
+
+
+
+@pytest.fixture
+def verification_outbox(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "EMAIL_PROVIDER", "outbox")
+    monkeypatch.setattr(settings, "IS_PRODUCTION", False)
+    monkeypatch.setattr(settings, "EMAIL_TEST_OUTBOX", str(tmp_path))
+    monkeypatch.setattr(settings, "EMAIL_VERIFICATION_FRONTEND_ORIGIN", "https://finanzas.test")
+
+    def _messages():
+        messages = []
+        for path in sorted(tmp_path.glob("*.eml"), key=lambda path: path.stat().st_mtime_ns):
+            message = BytesParser(policy=policy.default).parsebytes(path.read_bytes())
+            link = next(line for line in message.get_content().splitlines() if line.startswith("https://"))
+            url = urlsplit(link)
+            assert url.netloc == "finanzas.test"
+            assert url.path == "/verify-email"
+            assert not url.query
+            messages.append((str(message["To"]), parse_qs(url.fragment)["token"][0]))
+        return messages
+
+    return _messages
+
+
+@pytest.fixture
+def registration_token(client, verification_outbox):
+    def _request(mail="nuevo@test.com"):
+        assert client.post("/users/register", json={"mail": mail}).status_code == 202
+        recipient, token = verification_outbox()[-1]
+        assert recipient == mail
+        return token
+
+    return _request

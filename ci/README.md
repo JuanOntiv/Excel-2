@@ -9,7 +9,8 @@ correr en GitHub Actions (`.github/workflows/ci.yml`) y tambien en local.
 |------------------|-----------|
 | `test_auth.py`   | Login form-encoded, rechazo de credenciales, proteccion de rutas, rotacion de refresh tokens |
 | `test_users.py`  | Registro (+ wallet default), perfil, cambio de contrasena, desactivacion propia |
-| `test_admin.py`  | Control de acceso `is_admin`, listar/desactivar/reactivar/reset-password, hard-delete con cascada |
+| `test_account_recovery.py` | Solicitud administrativa, entrega, canje único, cuentas inactivas y cierre de sesiones |
+| `test_admin.py`  | Control de acceso `is_admin`, listar/desactivar/reactivar, hard-delete con cascada |
 | `test_goals.py`  | CRUD de metas, validacion de periodo, soft-delete, calculo de avance con transacciones reales |
 
 ## Requisitos

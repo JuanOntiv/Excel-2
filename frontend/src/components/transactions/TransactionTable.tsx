@@ -1,4 +1,4 @@
-import { Fragment, useState, useEffect } from "react";
+import { Fragment, useState } from "react";
 import { Pencil, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
 import { formatCurrency } from "../../utils/date";
 import { categoryColor } from "../../utils/categoryColor";
@@ -28,22 +28,22 @@ export function TransactionTable({ transactions, categories, onEdit, onDelete }:
     });
   }
 
-  // Al cambiar el nº de resultados (ej. al aplicar/quitar un filtro), vuelve a
-  // la primera página para no quedar en una página que ya no existe.
-  useEffect(() => {
+  const [previousCount, setPreviousCount] = useState(transactions.length);
+  if (previousCount !== transactions.length) {
+    setPreviousCount(transactions.length);
     setPage(0);
-  }, [transactions.length]);
+  }
 
   const sorted = [...transactions].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages - 1);
   const pageItems = sorted.slice(currentPage * PAGE_SIZE, currentPage * PAGE_SIZE + PAGE_SIZE);
 
-  // El input de página se mantiene en sincronía con la página actual salvo
-  // mientras el usuario está escribiendo en él.
-  useEffect(() => {
+  const [previousPage, setPreviousPage] = useState(currentPage);
+  if (previousPage !== currentPage) {
+    setPreviousPage(currentPage);
     setPageInput(String(currentPage + 1));
-  }, [currentPage]);
+  }
 
   // Cambia de página mientras se escribe, sin esperar Enter/blur.
   function handlePageInputChange(value: string) {

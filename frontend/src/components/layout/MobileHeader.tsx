@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Settings, Moon, Sun, History } from "lucide-react";
-import { useTheme } from "../../context/ThemeContext";
-import { useAuth } from "../../context/AuthContext";
+import { useTheme } from "../../context/ThemeContextValue";
+import { useAuth } from "../../context/AuthContextValue";
 import { NotificationBell } from "../notifications/NotificationBell";
 
 export function MobileHeader() {

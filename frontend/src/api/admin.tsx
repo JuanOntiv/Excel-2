@@ -22,10 +22,6 @@ export async function reactivateUser(userId: string) {
   return data;
 }
 
-export async function resetUserPassword(userId: string, newPassword: string) {
-  const { data } = await apiClient.post<{ message: string }>(
-    `/users/${userId}/reset-password`,
-    { new_password: newPassword },
-  );
-  return data;
+export async function requestAccountRecovery(userId: string, adminPassword: string): Promise<void> {
+  await apiClient.post(`/users/${userId}/account-recovery`, { current_password: adminPassword });
 }

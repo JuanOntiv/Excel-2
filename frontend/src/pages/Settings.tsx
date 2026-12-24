@@ -1,15 +1,16 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
+import { isAxiosError } from "axios";
 import { useNavigate } from "react-router-dom";
-import { Check, X, Sun, Moon, ShieldCheck, User as UserIcon } from "lucide-react";
-import { useAuth } from "../context/AuthContext";
-import { useTheme } from "../context/ThemeContext";
-import { useConfirm } from "../context/ConfirmContext";
-import { useToast } from "../context/ToastContext";
+import { Check, X, Sun, Moon, ShieldCheck } from "lucide-react";
+import { useAuth } from "../context/AuthContextValue";
+import { useTheme } from "../context/ThemeContextValue";
+import { useConfirm } from "../context/ConfirmContextValue";
+import { useToast } from "../context/ToastContextValue";
 import { updateProfile, deactivateAccount, changePassword, logoutAllDevices } from "../api/users";
 import { NotificationBell } from "../components/notifications/NotificationBell";
-import { validatePasswordStrength, getPasswordChecks, PASSWORD_REQUIREMENTS } from "../utils/password";
-import { AVATAR_OPTIONS, getAvatarIcon } from "../utils/avatars";
+import { validatePasswordStrength, getPasswordChecks, PASSWORD_REQUIREMENTS, MIN_PASSWORD_LENGTH } from "../utils/password";
+import { isRateLimited, rateLimitMessageFrom } from "../api/notify";
 
 export default function Settings() {
   const { user, refreshUser, logout } = useAuth();
@@ -20,7 +21,6 @@ export default function Settings() {
 
   const [name, setName] = useState(user?.name ?? "");
   const [mail, setMail] = useState(user?.mail ?? "");
-  const [avatarKey, setAvatarKey] = useState(user?.avatar_key ?? null);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
@@ -31,6 +31,12 @@ export default function Settings() {
   const [isSavingPassword, setIsSavingPassword] = useState(false);
 
   const [isDeactivating, setIsDeactivating] = useState(false);
+  // Step-up para la baja de cuenta: el backend exige la contraseña actual, así
+  // que hay que pedirla antes. El campo solo aparece al pulsar el botón, para
+  // no dejar un input de contraseña suelto en la zona de peligro.
+  const [showDeactivateForm, setShowDeactivateForm] = useState(false);
+  const [deactivatePassword, setDeactivatePassword] = useState("");
+  const [deactivateError, setDeactivateError] = useState<string | null>(null);
   const [isLoggingOutAll, setIsLoggingOutAll] = useState(false);
 
   async function handleProfileSubmit(e: FormEvent) {
@@ -38,11 +44,11 @@ export default function Settings() {
     setProfileError(null);
     setIsSavingProfile(true);
     try {
-      await updateProfile({ name, mail, avatar_key: avatarKey });
+      await updateProfile({ name, mail });
       await refreshUser();
       toast.success("Perfil actualizado.");
-    } catch (err: any) {
-      if (err?.response?.status === 400) {
+    } catch (err) {
+      if (isAxiosError(err) && err.response?.status === 400) {
         setProfileError("Ese correo ya está en uso.");
       } else {
         setProfileError("No se pudo actualizar el perfil.");
@@ -79,9 +85,21 @@ export default function Settings() {
       // explicación. El aviso se muestra ya en /login.
       await logout();
       navigate("/login?session=password_changed");
-    } catch (err: any) {
-      if (err?.response?.status === 400) {
-        setPasswordError("La contraseña actual es incorrecta.");
+    } catch (err) {
+      const detail = isAxiosError(err) ? err.response?.data?.detail : undefined;
+      if (isRateLimited(err)) {
+        // Los cambios de contraseña van en el tier SENSITIVE (5 cada 5 min por
+        // defecto), mucho más estrecho que el resto de escrituras.
+        setPasswordError(rateLimitMessageFrom(err, "Demasiados intentos"));
+      } else if (isAxiosError(err) && err.response?.status === 400) {
+        // El 400 tanto puede ser "la actual no coincide" como una política de
+        // contraseña incumplida (común, o contiene tu nombre/correo). El
+        // backend manda el motivo; asumir siempre lo primero era engañoso.
+        setPasswordError(
+          detail === "Current password is incorrect"
+            ? "La contraseña actual es incorrecta."
+            : (detail ?? "No se pudo actualizar la contraseña.")
+        );
       } else {
         setPasswordError("No se pudo actualizar la contraseña.");
       }
@@ -107,19 +125,29 @@ export default function Settings() {
     }
   }
 
-  async function handleDeactivate() {
+  async function handleDeactivate(e: FormEvent) {
+    e.preventDefault();
+    setDeactivateError(null);
+
     const ok = await confirm({
       message: "¿Desactivar tu cuenta? Podrás recuperarla contactando soporte, pero perderás acceso inmediato.",
       tone: "danger",
     });
     if (!ok) return;
+
     setIsDeactivating(true);
     try {
-      await deactivateAccount();
+      await deactivateAccount(deactivatePassword);
       await logout();
       navigate("/");
-    } catch {
-      toast.error("No se pudo desactivar la cuenta.");
+    } catch (err) {
+      if (isRateLimited(err)) {
+        setDeactivateError(rateLimitMessageFrom(err, "Demasiados intentos"));
+      } else if (isAxiosError(err) && err.response?.status === 400) {
+        setDeactivateError("La contraseña es incorrecta.");
+      } else {
+        toast.error("No se pudo desactivar la cuenta.");
+      }
       setIsDeactivating(false);
     }
   }
@@ -155,40 +183,6 @@ export default function Settings() {
           </div>
         </div>
         <form onSubmit={handleProfileSubmit} className="flex flex-col gap-4">
-          <div>
-            <label className="block text-sm font-medium mb-2 text-ink-light dark:text-ink-dark">Avatar</label>
-            <div className="flex items-center gap-4">
-              <div className="flex items-center justify-center w-14 h-14 rounded-full bg-accent/10 text-accent shrink-0">
-                {(() => {
-                  const SelectedIcon = getAvatarIcon(avatarKey);
-                  return SelectedIcon ? <SelectedIcon size={26} /> : <UserIcon size={24} />;
-                })()}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {AVATAR_OPTIONS.map((option) => {
-                  const Icon = option.icon;
-                  const isSelected = avatarKey === option.key;
-                  return (
-                    <button
-                      key={option.key}
-                      type="button"
-                      title={option.label}
-                      aria-label={option.label}
-                      aria-pressed={isSelected}
-                      onClick={() => setAvatarKey(isSelected ? null : option.key)}
-                      className={`flex items-center justify-center w-9 h-9 rounded-full border transition-colors ${
-                        isSelected
-                          ? "border-accent bg-accent/10 text-accent"
-                          : "border-line-light dark:border-line-dark text-ink-muted-light dark:text-ink-muted-dark hover:border-accent/50"
-                      }`}
-                    >
-                      <Icon size={17} />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">Nombre</label>
@@ -206,8 +200,14 @@ export default function Settings() {
                 value={mail}
                 onChange={(e) => setMail(e.target.value)}
                 required
+                aria-describedby={user?.email_verified && mail !== user.mail ? "profile-email-recovery" : undefined}
                 className="w-full px-3 py-2 rounded-lg border border-line-light dark:border-line-dark bg-transparent focus:outline-none focus:ring-2 focus:ring-accent"
               />
+              {user?.email_verified && mail !== user.mail && (
+                <p id="profile-email-recovery" className="mt-1 text-xs text-ink-muted-light dark:text-ink-muted-dark">
+                  Cambiar el correo deshabilita la recuperación por enlace.
+                </p>
+              )}
             </div>
           </div>
 
@@ -244,7 +244,7 @@ export default function Settings() {
                 type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                minLength={8}
+                minLength={MIN_PASSWORD_LENGTH}
                 required
                 className="w-full px-3 py-2 rounded-lg border border-line-light dark:border-line-dark bg-transparent focus:outline-none focus:ring-2 focus:ring-accent"
               />
@@ -339,14 +339,56 @@ export default function Settings() {
         <div className="flex flex-col gap-3">
           <p className="text-sm text-ink-muted-light dark:text-ink-muted-dark">
             Desactivar tu cuenta cerrará tu sesión y ocultará tu acceso. Tus datos no se eliminan de inmediato.
+            Se te pedirá tu contraseña para confirmarlo.
           </p>
-          <button
-            onClick={handleDeactivate}
-            disabled={isDeactivating}
-            className="self-start px-4 py-2 rounded-lg border border-negative text-negative font-medium hover:bg-negative/10 disabled:opacity-50"
-          >
-            {isDeactivating ? "Desactivando..." : "Desactivar cuenta"}
-          </button>
+          {showDeactivateForm ? (
+            <form onSubmit={handleDeactivate} className="flex flex-col gap-3">
+              <div>
+                <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">
+                  Confirma tu contraseña
+                </label>
+                <input
+                  type="password"
+                  value={deactivatePassword}
+                  onChange={(e) => setDeactivatePassword(e.target.value)}
+                  required
+                  autoFocus
+                  autoComplete="current-password"
+                  className="w-full px-3 py-2 rounded-lg border border-line-light dark:border-line-dark bg-transparent focus:outline-none focus:ring-2 focus:ring-accent"
+                />
+              </div>
+
+              {deactivateError && <p className="text-sm text-negative">{deactivateError}</p>}
+
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDeactivateForm(false);
+                    setDeactivatePassword("");
+                    setDeactivateError(null);
+                  }}
+                  className="px-4 py-2 rounded-lg border border-line-light dark:border-line-dark text-ink-light dark:text-ink-dark"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={isDeactivating}
+                  className="px-4 py-2 rounded-lg border border-negative text-negative font-medium hover:bg-negative/10 disabled:opacity-50"
+                >
+                  {isDeactivating ? "Desactivando..." : "Desactivar cuenta"}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <button
+              onClick={() => setShowDeactivateForm(true)}
+              className="self-start px-4 py-2 rounded-lg border border-negative text-negative font-medium hover:bg-negative/10"
+            >
+              Desactivar cuenta
+            </button>
+          )}
         </div>
       </section>
 

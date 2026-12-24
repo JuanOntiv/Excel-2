@@ -44,7 +44,7 @@ A `Category` can have `user_id = null`. These are categories every user sees by 
 
 ### Why hiding a category isn't the same as deleting it
 
-If a user wants to stop seeing a category (maybe they never use "Pet Supplies"), we don't want to delete it — especially not if it's a *global* category shared by everyone else. Deleting it would break it for other users, and even for the same user, deleting removes past transaction history's ability to display a category name cleanly.
+If a user wants to stop seeing a category (maybe they never use "Travel"), we don't want to delete it — especially not if it's a *global* category shared by everyone else. Deleting it would break it for other users, and even for the same user, deleting removes past transaction history's ability to display a category name cleanly.
 
 So instead, hiding is tracked in a separate table, `UserCategoryPreference`, which says "this specific user has this specific preference about this specific category" (hidden, or a custom display color). This keeps the shared `Category` table untouched no matter what any individual user does to their own view of it.
 

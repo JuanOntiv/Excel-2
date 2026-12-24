@@ -13,6 +13,7 @@ from app.models.goals import (
     GoalRead,
     GoalProgressRead,
     GoalStatus,
+    GoalType,
 )
 from app.models.users import User
 from app.models.wallets import Wallet
@@ -21,8 +22,11 @@ from app.models.logs import LogAction, LogLevel
 from app.auth.dependencies import get_current_user
 from app.utils.logs_decorator import log_action
 from app.services.goals import compute_goal_progress
+from app.core.rate_limits import Tier, rate_limit
 
-router = APIRouter(prefix="/goals", tags=["Goals"])
+# Cuota de escritura para TODO el router. La dependencia ignora GET/HEAD/OPTIONS
+# (ver core/rate_limits.py), asi que declararla aqui no toca ninguna lectura.
+router = APIRouter(prefix="/goals", tags=["Goals"], dependencies=[Depends(rate_limit(Tier.WRITE))])
 
 
 def _validate_wallet_ownership(wallet_id: UUID, current_user: User, session: Session) -> None:
@@ -159,6 +163,29 @@ def update_goal(
     for key, value in update_data.items():
         setattr(goal, key, value)
 
+    goal.updated_at = datetime.now()
+    session.add(goal)
+    session.commit()
+    session.refresh(goal)
+    return goal
+
+
+@router.post("/{goal_id}/close", response_model=GoalRead)
+@log_action(action=LogAction.UPDATE, table="goals")
+def close_goal(
+    goal_id: UUID,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    goal = session.exec(
+        select(Goal).where(Goal.id == goal_id, Goal.user_id == current_user.id,
+                           Goal.is_active == True).with_for_update()
+    ).first()
+    if not goal:
+        raise HTTPException(404, "Goal not found")
+    if not compute_goal_progress(goal, session)["can_close"]:
+        raise HTTPException(409, "Goal cannot be closed at its current progress")
+    goal.status = GoalStatus.FAILED if goal.goal_type == GoalType.EXPENSE_LIMIT else GoalStatus.ACHIEVED
     goal.updated_at = datetime.now()
     session.add(goal)
     session.commit()

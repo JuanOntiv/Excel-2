@@ -4,7 +4,7 @@ from datetime import datetime, date
 from uuid import UUID
 from typing import List, Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 from openpyxl import Workbook
 from sqlmodel import Session, select
@@ -16,13 +16,18 @@ from app.models.users import User
 from app.models.categories import Category, CategoryType
 from app.models.wallets import Wallet
 from app.models.logs import LogAction, LogLevel
+from app.models.notifications import NotificationType
+from app.services.notifications import notify_transaction
 from app.auth.dependencies import get_current_user
 from app.utils.logs_decorator import log_action
 from app.services.wallet_assignment import assign_wallets_for_transaction
 from app.services.wallets import get_default_wallet
-from app.services.goals import evaluate_goal_completions
+from app.core.rate_limits import Tier, rate_limit
+from app.services.security_events import record_security_event
 
-router = APIRouter(prefix="/transactions", tags=["Transactions"])
+# Cuota de escritura para TODO el router. La dependencia ignora GET/HEAD/OPTIONS
+# (ver core/rate_limits.py), asi que declararla aqui no toca ninguna lectura.
+router = APIRouter(prefix="/transactions", tags=["Transactions"], dependencies=[Depends(rate_limit(Tier.WRITE))])
 
 
 def _validate_category_for_transaction(category: Category, transaction_type, current_user: User) -> None:
@@ -68,15 +73,14 @@ def create_transaction(
         category_id=trx_in.category_id,
     )
     session.add(new_trx)
-    session.commit()
-    session.refresh(new_trx)
+    session.flush()
 
     # Resuelve la asignacion manual (si vino wallet_id) + evalua las
     # wallet_rules activas del usuario contra esta transaccion nueva.
-    assign_wallets_for_transaction(new_trx, session, manual_wallet_id=trx_in.wallet_id)
-
-    # Tiempo real: ¿esta transaccion acaba de completar/rebasar alguna meta?
-    evaluate_goal_completions(current_user.id, session)
+    assign_wallets_for_transaction(new_trx, session, manual_wallet_id=trx_in.wallet_id, commit=False)
+    notify_transaction(session, new_trx, NotificationType.TRANSACTION_CREATED, "Movimiento creado")
+    session.commit()
+    session.refresh(new_trx)
 
     return new_trx
 
@@ -148,8 +152,12 @@ def list_transactions(
     return session.exec(query.offset(skip).limit(limit)).all()
 
 
-@router.get("/export")
+# El export devuelve TODAS las transacciones sin paginar: es el endpoint mas
+# caro y la via natural de exfiltracion si se filtra un token. Es un GET, asi
+# que hay que pedir explicitamente que cuente (count_safe_methods=True).
+@router.get("/export", dependencies=[Depends(rate_limit(Tier.EXPORT, count_safe_methods=True))])
 def export_transactions(
+    request: Request,
     session: Session = Depends(get_session),
     current_user: User = Depends(get_current_user),
     format: Literal["csv", "xlsx"] = "csv",
@@ -163,6 +171,18 @@ def export_transactions(
     sin paginar) a CSV o XLSX."""
     query = _build_transaction_query(current_user, session, type, category_id, wallet_id, start_date, end_date)
     transactions = session.exec(query.order_by(Transaction.date.desc())).all()
+
+    # Se audita cada export: es la via natural de exfiltracion si se filtra un
+    # token, y el unico endpoint que devuelve el historial entero de una. Un
+    # patron raro aqui (muchas descargas seguidas, IP desconocida) es
+    # exactamente lo que se quiere poder mirar despues.
+    record_security_event(
+        session,
+        action=LogAction.READ,
+        detail=f"Export de {len(transactions)} transacciones en formato {format}",
+        user_id=current_user.id,
+        request=request,
+    )
 
     category_ids = {t.category_id for t in transactions}
     categories = session.exec(select(Category).where(Category.id.in_(category_ids))).all() if category_ids else []
@@ -288,12 +308,12 @@ def update_transaction(
     if manual_wallet_id:
         _validate_wallet_ownership(manual_wallet_id, current_user, session)
 
+    changed = any(getattr(trx, key) != value for key, value in update_data.items())
+    changed = changed or (wallet_id_provided and trx.wallet_id != manual_wallet_id)
     for key, value in update_data.items():
         setattr(trx, key, value)
     trx.updated_at = datetime.now()
     session.add(trx)
-    session.commit()
-    session.refresh(trx)
 
     # Si la transaccion cambio (categoria, monto, fecha, tipo, nombre,
     # descripcion), hay que recalcular las asignaciones por regla.
@@ -303,10 +323,14 @@ def update_transaction(
         session,
         manual_wallet_id=manual_wallet_id,
         update_manual=wallet_id_provided,
+        commit=False,
     )
-
-    # Editar monto/fecha/categoria/tipo puede cruzar el umbral de una meta.
-    evaluate_goal_completions(current_user.id, session)
+    if changed:
+        kind = NotificationType.TRANSACTION_DELETED if not trx.is_active else NotificationType.TRANSACTION_UPDATED
+        title = "Movimiento eliminado" if not trx.is_active else "Movimiento editado"
+        notify_transaction(session, trx, kind, title)
+    session.commit()
+    session.refresh(trx)
 
     return trx
 
@@ -324,5 +348,6 @@ def deactivate_transaction(
     trx.is_active = False
     trx.updated_at = datetime.now()
     session.add(trx)
+    notify_transaction(session, trx, NotificationType.TRANSACTION_DELETED, "Movimiento eliminado")
     session.commit()
     return {"message": "Transaction deactivated", "name": trx.name}

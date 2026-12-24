@@ -62,7 +62,6 @@ from app.models.wallets import Wallet
 from app.routes.recurring_transactions import _advance_date
 from app.services.goals import (
     compute_goal_progress,
-    evaluate_goal_completions,
     flag_expired_goals,
 )
 from app.services.notifications import create_notification
@@ -113,7 +112,6 @@ def day_in_month(year, month, day):
 # Catálogo de datos de demo
 # --------------------------------------------------------------------------
 OWN_CATEGORIES = [
-    ("Mascotas", CategoryType.EXPENSE),
     ("Suscripciones", CategoryType.EXPENSE),
     ("Regalos", CategoryType.BOTH),
     ("Café de especialidad", CategoryType.EXPENSE),
@@ -148,7 +146,6 @@ EXPENSE_TEMPLATES = [
     ("Tenis nuevos", "Vestimenta", (900, 3200)),
     ("Vuelo", "Viajes", (1800, 7500)),
     ("Hotel", "Viajes", (1200, 5000)),
-    ("Croquetas y veterinario", "Mascotas", (300, 2000)),
     ("Café de especialidad", "Café de especialidad", (60, 180)),
     ("Regalo de cumpleaños", "Regalos", (200, 1500)),
     ("Artículos de limpieza", "Vivienda", (120, 520)),
@@ -237,7 +234,7 @@ def seed(session, args):
     # categoría: por eso se puede pintar una GLOBAL sin afectar a los demás
     # usuarios (gotcha #7 del CLAUDE.md).
     colored = 0
-    for cat_name, color in (("Comida", "#e07a5f"), ("Transporte", "#3d5a80"), ("Mascotas", "#8a5cf6")):
+    for cat_name, color in (("Comida", "#e07a5f"), ("Transporte", "#3d5a80")):
         target = global_cats.get(cat_name) or own_cats.get(cat_name)
         if target:
             session.add(UserCategoryPreference(user_id=user.id, category_id=target.id, color=color))
@@ -515,10 +512,7 @@ def seed(session, args):
           f"{executed} ejecutadas ahora")
 
     # ---- Cierre de metas ----
-    # evaluate_goal_completions solo corre al escribir transacciones y
-    # flag_expired_goals solo en el login; sin esta pareja final las metas
-    # quedarían todas en ACTIVE aunque sus números ya digan otra cosa.
-    evaluate_goal_completions(user.id, session)
+    # Las metas vencidas se cierran con su resultado actual.
     flag_expired_goals(user.id, session)
 
     if fallback_created:

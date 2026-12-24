@@ -213,7 +213,6 @@ def day_in_month(year, month, day):
 
 # Categorías PROPIAS del usuario (las globales se reutilizan tal cual).
 OWN_CATEGORIES = [
-    ("Mascotas", "expense"),
     ("Suscripciones", "expense"),
     ("Regalos", "both"),
     ("Café de especialidad", "expense"),
@@ -249,7 +248,6 @@ EXPENSE_TEMPLATES = [
     ("Tenis nuevos", "Vestimenta", (900, 3200)),
     ("Vuelo", "Viajes", (1800, 7500)),
     ("Hotel", "Viajes", (1200, 5000)),
-    ("Croquetas y veterinario", "Mascotas", (300, 2000)),
     ("Café de especialidad", "Café de especialidad", (60, 180)),
     ("Regalo de cumpleaños", "Regalos", (200, 1500)),
     ("Artículos de limpieza", "Vivienda", (120, 520)),
@@ -312,7 +310,7 @@ def seed(args):
     # ---- Preferencias por categoría (color propio + una oculta) ----
     # El color vive en user_category_preferences, no en la categoría: por eso
     # se puede pintar una GLOBAL sin afectar a los demás usuarios (gotcha #7).
-    colors = [("Comida", "#e07a5f"), ("Transporte", "#3d5a80"), ("Mascotas", "#8a5cf6")]
+    colors = [("Comida", "#e07a5f"), ("Transporte", "#3d5a80")]
     colored = 0
     for cat_name, color in colors:
         target = global_cats.get(cat_name) or own_cats.get(cat_name)
@@ -599,8 +597,8 @@ def main():
     parser.add_argument("--api", default=None, help="URL base del backend (default: $API_URL)")
     parser.add_argument("--name", default="Demo Finanzas")
     parser.add_argument("--mail", default="demo@finanzas.test")
-    parser.add_argument("--password", default="Demo1234!",
-                        help="Debe cumplir la política: 8+, mayúscula, número y símbolo")
+    parser.add_argument("--password", default="Prueba#2026x",
+                        help="Debe cumplir la política: 10+, mayúscula, número, símbolo, y sin\n                             contener el nombre ni el correo (ver app/utils/password.py)")
     parser.add_argument("--transactions", type=int, default=140,
                         help="Objetivo de transacciones (mínimo 100)")
     parser.add_argument("--seed", type=int, default=None,

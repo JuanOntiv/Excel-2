@@ -5,16 +5,17 @@ import { useAllTransactionsByType } from "../../hooks/useAllTransactionsByType";
 import { useSelectedWallet } from "../../hooks/useSelectedWallet";
 import { useCategories } from "../../hooks/useCategories";
 import { useWallets } from "../../hooks/useWallets";
-import { useConfirm } from "../../context/ConfirmContext";
-import { useToast } from "../../context/ToastContext";
+import { useConfirm } from "../../context/ConfirmContextValue";
+import { useToast } from "../../context/ToastContextValue";
 import { useTransactionsStore } from "../../store/transactionsStore";
 import { exportTransactions } from "../../api/transactions";
 import { TimeBarChart } from "../charts/TimeBarChart";
 import { CategoryDonut } from "../charts/CategoryDonut";
 import { SummaryCard } from "../dashboard/SummaryCard";
 import { TransactionTable } from "./TransactionTable";
-import { TransactionFilters, EMPTY_FILTERS, applyFilters } from "./TransactionFilters";
-import type { TxFilters } from "./TransactionFilters";
+import { TransactionFilters } from "./TransactionFilters";
+import { EMPTY_FILTERS, applyFilters } from "./transactionFilters";
+import type { TxFilters } from "./transactionFilters";
 import { TransactionFormModal } from "./TransactionFormModal";
 import { NotificationBell } from "../notifications/NotificationBell";
 import { formatCurrency, getPeriodRange, PERIOD_OPTIONS, PERIOD_COMPARISON_LABEL } from "../../utils/date";
@@ -165,9 +166,7 @@ export function TransactionsView({ type }: { type: TransactionType }) {
 
   return (
     <div>
-      {/* flex-wrap + etiquetas que se ocultan en móvil: con el título, la
-          campana, "Exportar" y el CTA en una sola fila, a 375px el botón
-          principal quedaba cortado fuera de pantalla. */}
+      {/* Los controles pasan a otra fila si no caben junto al título. */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-4">
         <h1 className="text-xl sm:text-2xl font-semibold text-ink-light dark:text-ink-dark">{config.label}</h1>
         <div className="flex items-center gap-2 shrink-0">
@@ -204,7 +203,7 @@ export function TransactionsView({ type }: { type: TransactionType }) {
           </div>
           <button onClick={openCreateModal} className="flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg bg-accent text-white font-medium hover:opacity-90 whitespace-nowrap">
             <Plus size={18} className="shrink-0" />
-            Nuevo <span className="hidden sm:inline">{config.singular}</span>
+            Nuevo {config.singular}
           </button>
         </div>
       </div>

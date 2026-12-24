@@ -6,8 +6,8 @@ import { useWallets } from "../hooks/useWallets";
 import { useCategories } from "../hooks/useCategories";
 import { GoalFormModal } from "../components/goals/GoalFormModal";
 import { NotificationBell } from "../components/notifications/NotificationBell";
-import { useConfirm } from "../context/ConfirmContext";
-import { useToast } from "../context/ToastContext";
+import { useConfirm } from "../context/ConfirmContextValue";
+import { useToast } from "../context/ToastContextValue";
 import { formatCurrency } from "../utils/date";
 import type { Goal, GoalProgress, GoalType, GoalStatus } from "../types";
 
@@ -70,6 +70,17 @@ export default function Goals() {
     }
   }
 
+  async function handleClose(g: Goal) {
+    if (!(await confirm(`¿Cerrar la meta "${g.name}" con su avance actual?`))) return;
+    try {
+      await useGoalsStore.getState().close(g.id);
+      toast.success("Meta cerrada.");
+    } catch {
+      await useGoalsStore.getState().revalidate();
+      toast.error("No se pudo cerrar la meta. Comprueba su avance e inténtalo de nuevo.");
+    }
+  }
+
   async function handleCancel(g: Goal) {
     if (!(await confirm(`¿Cancelar la meta "${g.name}"?`))) return;
     try {
@@ -112,6 +123,7 @@ export default function Goals() {
             onEdit={() => openEdit(g)}
             onDelete={() => handleDelete(g)}
             onCancel={() => handleCancel(g)}
+            onClose={() => handleClose(g)}
           />
         ))}
       </div>
@@ -134,9 +146,10 @@ interface GoalCardProps {
   onEdit: () => void;
   onDelete: () => void;
   onCancel: () => void;
+  onClose: () => void;
 }
 
-function GoalCard({ goal, walletName, categoryName, onEdit, onDelete, onCancel }: GoalCardProps) {
+function GoalCard({ goal, walletName, categoryName, onEdit, onDelete, onCancel, onClose }: GoalCardProps) {
   const pct = Math.max(0, Math.min(100, goal.percentage));
   // Para límites de gasto, acercarse/rebasar el tope es "malo" (rojo);
   // para ingresos/ahorro, avanzar hacia la meta es "bueno" (verde/acento).
@@ -190,6 +203,13 @@ function GoalCard({ goal, walletName, categoryName, onEdit, onDelete, onCancel }
             : `Faltan ${formatCurrency(goal.remaining)}`}
         </span>
       </div>
+
+      {goal.can_close && (
+        <div role="status" className="mt-4 rounded-lg border border-accent bg-accent-soft p-3 text-sm text-ink-light dark:text-ink-dark">
+          <p>{goal.goal_type === "expense_limit" ? "Has rebasado el límite de gasto." : "Has alcanzado el objetivo."} Puedes cerrar la meta o mantenerla abierta hasta el fin del periodo.</p>
+          <button onClick={onClose} className="mt-2 font-medium text-accent-dark dark:text-accent underline">Cerrar meta</button>
+        </div>
+      )}
 
       {(walletName || categoryName) && (
         <p className="mt-2 text-xs text-ink-muted-light dark:text-ink-muted-dark">

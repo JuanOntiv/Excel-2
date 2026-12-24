@@ -123,3 +123,54 @@ def test_goal_of_other_user_is_not_accessible(client, make_user, login):
 
     assert client.get(f"/goals/{created['id']}", headers=intruder_headers).status_code == 404
     assert client.get("/goals/", headers=intruder_headers).json() == []
+
+
+def test_goal_stays_open_until_explicit_close(client, user_headers, income_category):
+    goal = client.post('/goals/', json=_goal_payload(category_id=income_category), headers=user_headers).json()
+    assert client.post(f"/goals/{goal['id']}/close", headers=user_headers).status_code == 409
+    tx = client.post('/transactions/', json={
+        'name': 'Pago', 'amount': 1000, 'date': '2026-06-15',
+        'type': 'income', 'category_id': income_category,
+    }, headers=user_headers)
+    assert tx.status_code == 201
+    for _ in range(2):
+        progress = client.get('/goals/', headers=user_headers).json()[0]
+        assert progress['status'] == 'active'
+        assert progress['can_close'] is True
+    closed = client.post(f"/goals/{goal['id']}/close", headers=user_headers)
+    assert closed.status_code == 200
+    assert closed.json()['status'] == 'achieved'
+    assert client.post(f"/goals/{goal['id']}/close", headers=user_headers).status_code == 409
+
+
+def test_close_checks_current_progress_and_owner(client, user_headers, income_category, make_user, login):
+    goal = client.post('/goals/', json=_goal_payload(category_id=income_category), headers=user_headers).json()
+    transaction = client.post('/transactions/', json={
+        'name': 'Pago', 'amount': 1000, 'date': '2026-06-15',
+        'type': 'income', 'category_id': income_category,
+    }, headers=user_headers).json()
+    make_user(mail='other@test.com', password='Secret123')
+    other = login('other@test.com', 'Secret123')
+    assert client.post(f"/goals/{goal['id']}/close", headers=other).status_code == 404
+    client.delete(f"/transactions/{transaction['id']}", headers=user_headers)
+    assert client.get('/goals/', headers=user_headers).json()[0]['can_close'] is False
+    assert client.post(f"/goals/{goal['id']}/close", headers=user_headers).status_code == 409
+
+
+def test_expense_goal_can_close_only_after_exceeding_limit(client, user_headers, db_session):
+    category = Category(name='Gastos', type=CategoryType.EXPENSE)
+    db_session.add(category)
+    db_session.commit()
+    goal = client.post('/goals/', json=_goal_payload(goal_type='expense_limit', target_amount=100), headers=user_headers).json()
+    tx = client.post('/transactions/', json={
+        'name': 'Compra', 'amount': 100, 'date': '2026-06-15',
+        'type': 'expense', 'category_id': str(category.id),
+    }, headers=user_headers)
+    assert tx.status_code == 201
+    assert client.get('/goals/', headers=user_headers).json()[0]['can_close'] is False
+    client.post('/transactions/', json={
+        'name': 'Otra compra', 'amount': 1, 'date': '2026-06-15',
+        'type': 'expense', 'category_id': str(category.id),
+    }, headers=user_headers)
+    assert client.get('/goals/', headers=user_headers).json()[0]['can_close'] is True
+    assert client.post(f"/goals/{goal['id']}/close", headers=user_headers).json()['status'] == 'failed'

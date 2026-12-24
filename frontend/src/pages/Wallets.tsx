@@ -6,8 +6,8 @@ import { useWalletsStore } from "../store/walletsStore";
 import { WalletFormModal } from "../components/wallets/WalletFormModal";
 import { WalletRulesPanel } from "../components/wallets/WalletRulesPanel";
 import { NotificationBell } from "../components/notifications/NotificationBell";
-import { useConfirm } from "../context/ConfirmContext";
-import { useToast } from "../context/ToastContext";
+import { useConfirm } from "../context/ConfirmContextValue";
+import { useToast } from "../context/ToastContextValue";
 import type { Wallet } from "../types";
 
 export default function Wallets() {

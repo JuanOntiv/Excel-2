@@ -11,6 +11,7 @@ from typing import Optional
 from sqlmodel import Session, select
 
 from app.models.notifications import Notification, NotificationType
+from app.models.transactions import Transaction
 
 
 def create_notification(
@@ -59,3 +60,11 @@ def create_notification(
         session.commit()
         session.refresh(notification)
     return notification
+
+
+def notify_transaction(session: Session, trx: Transaction, kind: NotificationType, title: str) -> None:
+    create_notification(
+        session, user_id=trx.user_id, type=kind, title=title,
+        message=f'"{trx.name}" por ${float(trx.amount):,.2f}.',
+        entity_type=f"transaction_{trx.type.value}", entity_id=trx.id, commit=False,
+    )

@@ -1,9 +1,10 @@
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID, uuid4
 from enum import Enum
 from typing import Optional, TYPE_CHECKING
 from sqlmodel import SQLModel, Field, Column, Relationship
-from sqlalchemy import String
+from sqlalchemy import String, ForeignKey
+from sqlalchemy.dialects.postgresql import UUID as PGUUID
 
 if TYPE_CHECKING:
     from app.models.users import User
@@ -12,11 +13,23 @@ if TYPE_CHECKING:
 class NotificationType(str, Enum):
     # Recurrentes
     RECURRING_EXECUTED = "RECURRING_EXECUTED"   # se auto-ejecuto sin intervencion del usuario
+    RECURRING_FAILED = "RECURRING_FAILED"
     RECURRING_PENDING = "RECURRING_PENDING"     # vencio una con auto_execute=False, espera confirmacion
+    TRANSACTION_CREATED = "TRANSACTION_CREATED"
+    TRANSACTION_UPDATED = "TRANSACTION_UPDATED"
+    TRANSACTION_DELETED = "TRANSACTION_DELETED"
     # Metas
     GOAL_ACHIEVED = "GOAL_ACHIEVED"             # meta de ingreso/ahorro alcanzada, o presupuesto respetado al cerrar
     GOAL_EXCEEDED = "GOAL_EXCEEDED"             # limite de gasto rebasado
     GOAL_FAILED = "GOAL_FAILED"                # termino el periodo sin cumplir (ingreso/ahorro)
+    # Seguridad. No son eventos de dominio, pero comparten el mismo canal: si
+    # alguien te cambia la contrasena, la campana es el sitio donde lo veras.
+    # El registro tecnico equivalente va a `logs` con level=SECURITY.
+    SECURITY_PASSWORD_CHANGED = "SECURITY_PASSWORD_CHANGED"          # el propio usuario la cambio
+    SECURITY_ADMIN_PASSWORD_RESET = "SECURITY_ADMIN_PASSWORD_RESET"  # un admin se la restablecio
+    SECURITY_SESSIONS_CLOSED = "SECURITY_SESSIONS_CLOSED"
+    SECURITY_ACCOUNT_REACTIVATED = "SECURITY_ACCOUNT_REACTIVATED"
+    SECURITY_ACCOUNT_DEACTIVATED = "SECURITY_ACCOUNT_DEACTIVATED"    # un admin desactivo la cuenta
 
 
 class NotificationCreate(SQLModel):
@@ -93,3 +106,13 @@ class Notification(SQLModel, table=True):
 
     # Relationships
     user: Optional["User"] = Relationship(back_populates="notifications")
+
+
+class RecurringFailureNotice(SQLModel, table=True):
+    """Conserva la deduplicación aunque el usuario descarte la notificación."""
+    __tablename__ = "recurring_failure_notices"
+
+    recurring_id: UUID = Field(
+        sa_column=Column(PGUUID(as_uuid=True), ForeignKey("recurring_transactions.id", ondelete="CASCADE"), primary_key=True)
+    )
+    due_date: date = Field(primary_key=True)

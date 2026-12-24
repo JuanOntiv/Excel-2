@@ -67,6 +67,20 @@ A full-stack personal finance manager. Success criteria: a deployed, production-
     - `<Logo>` falls back to a lucide `PiggyBank` on `onError`. With a static import a missing file fails the *build*, so that path now only covers a corrupt file or a fetch failure.
     - The brand font is `--font-brand` (Fraunces, via the Google Fonts `<link>` in `index.html`), applied **only** by `<Wordmark>` — it is not `--font-display`, which is Bricolage Grotesque for `h1`–`h3` app-wide.
 
+18. **Rate limiting: hay DOS sistemas y no se mezclan.** `app/utils/rate_limit.py` (`RateLimiter`) modela **backoff por fallos consecutivos** y solo lo usa el login. `app/utils/quota.py` (`QuotaLimiter`) cuenta **peticiones en una ventana deslizante** y es lo que usan las cuotas de escritura. Fusionarlos rompería `register_failure`/`reset` y sus tests.
+    - Las cuotas se declaran como **dependencia de FastAPI a nivel de router** (`app/core/rate_limits.py`), no como middleware: un middleware no sabe qué ruta se va a ejecutar ni tiene acceso a `current_user`.
+    - **La dependencia ignora GET/HEAD/OPTIONS.** Eso es lo único que hace seguro ponerla en todo el router: `transactionsStore`/`recurringStore` paginan en lotes de 500 y disparan ráfagas de GET al arrancar. Nunca añadir un tier de lectura global sin revisar esos bucles. La única excepción declarada es `GET /transactions/export` (`count_safe_methods=True`).
+    - `POST /recurring-transactions/execute-pending` vive en un **router aparte** (`system_router`) para NO heredar el tier `WRITE`: se dispara en cada login, y compartir bucket haría que abrir varias pestañas fuese un DoS auto-infligido. Igual pasa con `POST /users/register`, que va en `users.public_router` porque `rate_limit` depende de `get_current_user` y el registro no tiene sesión. **Ambos se incluyen en `main.py` ANTES del router autenticado** (gotcha #12).
+    - El estado vive en memoria del proceso: se pierde cuando Render duerme y se duplica en deploys solapados. Aceptado, igual que ya lo estaba para el login.
+
+19. **El captcha (Turnstile) solo va donde NO hay sesión, y viaja por cabecera.** Registro siempre; login solo tras `CAPTCHA_LOGIN_FAILURE_THRESHOLD` fallos sobre esa cuenta. En operaciones **autenticadas** sensibles no hay captcha sino **step-up de contraseña** (`DELETE /users/me` y `POST /users/{id}/reset-password` la exigen ahora): frente a una sesión secuestrada, el atacante resolvería el captcha pero no conoce la contraseña.
+    - El token va en `X-Captcha-Token` porque `/auth/login` es form-encoded (`OAuth2PasswordRequestForm`, y hay que conservar el botón Authorize de Swagger) y `UserCreate` se comparte con validación y respuesta. Coste: no sale en el body de OpenAPI, está documentado en los docstrings.
+    - **Los tokens de Turnstile son de un solo uso**: tras un submit fallido hay que resetear el widget (`resetSignal` en `CaptchaWidget.tsx`) o el siguiente intento se rechaza por duplicado. Es el error clásico de integración.
+    - Fail-**open** en login (una caída de Cloudflare no puede dejar a nadie fuera de su dinero), fail-**closed** en registro.
+    - `POST /auth/login` devuelve `{"detail": ..., "captcha_required": bool}` en el 401 mediante `JSONResponse` (no `raise HTTPException`, que anidaría el campo bajo `detail`). Se eligió frente a un `GET /auth/login-challenge`, que tendría que responder idéntico para correos inexistentes para no filtrar qué cuentas existen.
+
+20. **La política de contraseña ya no es solo composición.** `validate_password_strength(password, *, context=(...))` valida además el límite de 72 bytes de bcrypt (antes lo lanzaba `hash_password` y salía como **500** en el registro público), una lista negra corta normalizada (`Password123!` → `password`) y que la contraseña no contenga el nombre ni el correo. Mínimo 10 caracteres, no 8. **Solo afecta a contraseñas nuevas** (el login nunca valida fortaleza). Los formularios del frontend muestran `response.data.detail` en vez de un mensaje propio, porque un 400 ya no significa siempre "correo duplicado" / "contraseña actual incorrecta". Los seeds usan `Prueba#2026x` porque `Demo1234!` incumple varias reglas a la vez.
+
 ## Known backend bugs found & fixed during frontend integration
 
 - `TransactionCreate.categoty_id` (typo) vs. route using `trx_in.category_id` → fixed to `category_id` in the model.
@@ -85,7 +99,7 @@ A full-stack personal finance manager. Success criteria: a deployed, production-
   - `POST /auth/refresh` only validated the token row, never `user.is_active`. A deactivated user kept minting access tokens for up to 30 days; since `get_current_user` *does* reject inactive users, the frontend landed in a limbo (401 on everything → refresh OK → 401 again → rejected silently, never redirected). The refresh now loads the user, and on inactive revokes the whole token family and 401s with the **same generic detail** (distinguishing it would leak that the account exists but is suspended). The interceptor also force-logs-out on a second 401 after a successful refresh — safe because admin routes answer 403, not 401.
   - Neither deactivation path (`DELETE /users/me`, `DELETE /users/{id}/deactivate`) nor `POST /users/me/change-password` called `revoke_all_user_tokens` — only the admin password reset did. All three do now. Changing your own password therefore kills your *current* session too (deliberate: the use case is "someone got into my account"), so `Settings.tsx` logs out and redirects to `/login?session=password_changed` instead of leaving a session that starts failing 15 minutes later.
   - Refresh tokens rotate, so two tabs refreshing at once sent the same token: one won, the other got a 401 on an already-revoked token and died. `client.tsx` now serializes refreshes across tabs with `navigator.locks`; a tab that finds the stored refresh token changed while it waited reuses the access token the other tab left instead of rotating again.
-- **Session lifetime is 30 days and there is no idle timeout** — the login page used to claim "expiró por inactividad", which was simply false. Text now says the session is no longer valid. If real idle expiry is ever wanted, it has to be built; don't assume it exists.
+- **Session lifetime is 14 days (`REFRESH_TOKEN_EXPIRE_DAYS`, bajado desde 30) and there is no idle timeout** — the login page used to claim "expiró por inactividad", which was simply false. Text now says the session is no longer valid. If real idle expiry is ever wanted, it has to be built; don't assume it exists.
 
 ## Deployment
 
@@ -117,7 +131,9 @@ When adding new UI, use these tokens (`bg-surface-elevated-light dark:bg-surface
 ```
 src/
 ├── api/                  # One file per backend resource (all .tsx, not .ts). Axios calls only, no business logic.
-│   ├── client.tsx          # Axios instance + JWT interceptor (attach token, auto-refresh on 401)
+│   ├── client.tsx          # Axios instance + JWT interceptor (attach token, auto-refresh on 401, aviso global de 429)
+│   ├── notify.ts           # Puente interceptor -> toasts (setErrorNotifier) + helpers de Retry-After. Ver <ApiErrorBridge/> en App.tsx
+│   ├── captcha.ts          # Cabecera X-Captcha-Token + site key. Ver components/CaptchaWidget.tsx y gotcha #19
 │   ├── auth.tsx            # login (form-encoded!), refresh, logout, register
 │   ├── users.tsx           # profile update, account deactivation
 │   ├── admin.tsx           # is_admin-only: list/deactivate/reactivate users, reset a user's password
@@ -158,6 +174,7 @@ src/
 │   ├── goals/              # GoalFormModal
 │   ├── admin/              # ResetPasswordModal
 │   ├── brand/              # Logo.tsx (<Logo> = the image, <Wordmark> = the app name) + logo.png. See gotcha #17.
+│   ├── CaptchaWidget.tsx   # Turnstile por <script> + render explícito, sin dependencia npm. Sin site key devuelve null (dev/CI).
 │   └── dashboard/          # SummaryCard, MonthlyTrendChart, ExpenseDonut, panels.tsx (GoalsPreview, WalletsPreview, RecentTransactionsPreview)
 ├── pages/                  # One per route; most are thin wrappers around the components above. Includes
 │                             Admin.tsx (behind AdminRoute), Goals.tsx, NotFound.tsx (catch-all "*" route).

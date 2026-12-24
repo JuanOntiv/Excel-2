@@ -11,6 +11,8 @@ registrados. Usarlo desde scripts (seed_*), migraciones (env.py) y cualquier
 lugar que instancie modelos de forma aislada.
 """
 
+from app.models.email_verification import EmailVerification
+from app.models.account_recovery import AccountRecovery
 from app.models.users import User, UserCreate, UserUpdate, UserRead
 from app.models.categories import (
     Category,
@@ -80,6 +82,7 @@ from app.models.logs import (
 from app.models.refresh_tokens import RefreshToken, RefreshTokenRead
 from app.models.notifications import (
     Notification,
+    RecurringFailureNotice,
     NotificationType,
     NotificationCreate,
     NotificationRead,
@@ -87,7 +90,7 @@ from app.models.notifications import (
 
 
 __all__ = [
-    "User", "UserCreate", "UserUpdate", "UserRead",
+    "User", "UserCreate", "UserUpdate", "UserRead", "EmailVerification", "AccountRecovery",
     "Category", "CategoryType", "CategoryCreate", "CategoryUpdate", "CategoryRead",
     "Wallet", "WalletCreate", "WalletUpdate", "WalletRead",
     "WalletRule", "WalletRuleType", "WalletRuleTransactionType",

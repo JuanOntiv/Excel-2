@@ -14,7 +14,7 @@ export interface User {
   mail: string;
   is_active: boolean;
   is_admin: boolean;
-  avatar_key: string | null;
+  email_verified: boolean;
   created_at: string; // ISO string
   updated_at: string; // ISO string
 }
@@ -115,6 +115,7 @@ export interface GoalProgress extends Goal {
   remaining: number;
   percentage: number;
   is_on_track: boolean;
+  can_close: boolean;
 }
 
 export interface WalletRule {
@@ -137,6 +138,15 @@ export interface WalletRule {
 export type NotificationType =
   | "RECURRING_EXECUTED"
   | "RECURRING_PENDING"
+  | "RECURRING_FAILED"
+  | "TRANSACTION_CREATED"
+  | "TRANSACTION_UPDATED"
+  | "TRANSACTION_DELETED"
+  | "SECURITY_PASSWORD_CHANGED"
+  | "SECURITY_ADMIN_PASSWORD_RESET"
+  | "SECURITY_ACCOUNT_DEACTIVATED"
+  | "SECURITY_ACCOUNT_REACTIVATED"
+  | "SECURITY_SESSIONS_CLOSED"
   | "GOAL_ACHIEVED"
   | "GOAL_EXCEEDED"
   | "GOAL_FAILED";

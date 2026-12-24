@@ -40,6 +40,8 @@ class LogRead(SQLModel):
     level: LogLevel
     table: Optional[str] = None
     detail: Optional[str] = None
+    ip: Optional[str] = None
+    user_agent: Optional[str] = None
     created_at: datetime
 
 
@@ -71,6 +73,19 @@ class Log(SQLModel, table=True):
     detail: Optional[str] = Field(
         default=None,
         sa_column=Column(String(500), nullable=True)
+    )
+
+    # Origen de la peticion. Solo lo rellenan los eventos de seguridad
+    # (services/security_events.py); el resto de logs los deja en null.
+    # 45 caracteres es lo que ocupa una IPv6 con zona/IPv4 mapeada.
+    ip: Optional[str] = Field(
+        default=None,
+        sa_column=Column(String(45), nullable=True)
+    )
+
+    user_agent: Optional[str] = Field(
+        default=None,
+        sa_column=Column(String(255), nullable=True)
     )
 
     created_at: datetime = Field(

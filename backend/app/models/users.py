@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 from sqlmodel import SQLModel, Field, Column, Relationship, Session, create_engine
-from sqlalchemy import String
+from sqlalchemy import String, false, text
 from typing import Optional, TYPE_CHECKING
 
 
@@ -28,7 +28,6 @@ class UserUpdate(SQLModel):
     mail: Optional[str] = None
     password: Optional[str] = None
     is_active: Optional[bool] = None
-    avatar_key: Optional[str] = None
 
 
 class UserRead(SQLModel):
@@ -37,7 +36,7 @@ class UserRead(SQLModel):
     mail: str
     is_active: bool
     is_admin: bool
-    avatar_key: Optional[str] = None
+    email_verified: bool
     created_at: datetime
     updated_at: datetime
 
@@ -61,6 +60,8 @@ class User(SQLModel, table=True):
     )
 
     password: str = Field(nullable=False)
+    email_verified: bool = Field(default=False, sa_column_kwargs={"server_default": false()})
+    recovery_version: int = Field(default=0, sa_column_kwargs={"server_default": text("0")})
 
     is_active: bool = Field(
         default=True,
@@ -70,14 +71,6 @@ class User(SQLModel, table=True):
     is_admin: bool = Field(
         default=False,
         nullable=False
-    )
-
-    # Clave de un avatar predefinido (ej. "fox", "cat"), no una URL/archivo:
-    # de momento la app solo ofrece una lista fija de iconos, sin subida de
-    # imagenes propias.
-    avatar_key: Optional[str] = Field(
-        default=None,
-        sa_column=Column(String(30), nullable=True)
     )
 
     created_at: datetime = Field(

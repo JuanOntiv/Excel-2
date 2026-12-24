@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import type { FormEvent } from "react";
 import { X } from "lucide-react";
 import { useCategories } from "../../hooks/useCategories";
@@ -37,18 +37,17 @@ export function RecurringFormModal({ recurring, onClose, onSubmit }: Props) {
   const [frequency, setFrequency] = useState<RecurringFrequency>(recurring?.frequency ?? "Monthly");
   const [startDate, setStartDate] = useState(recurring?.start_date ?? new Date().toISOString().split("T")[0]);
   const [autoExecute, setAutoExecute] = useState(recurring?.auto_execute ?? true);
-  const [categoryId, setCategoryId] = useState(recurring?.category_id ?? "");
+  const [selectedCategoryId, setCategoryId] = useState(recurring?.category_id ?? "");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const isEditing = !!recurring;
   const relevantCategories = categories.filter((c) => c.type === type || c.type === "both");
 
-  useEffect(() => {
-    if (!categoryId && relevantCategories.length > 0) {
-      setCategoryId(relevantCategories[0].id);
-    }
-  }, [relevantCategories, categoryId]);
+  if (!selectedCategoryId && relevantCategories.length > 0) {
+    setCategoryId(relevantCategories[0].id);
+  }
+  const categoryId = selectedCategoryId || relevantCategories[0]?.id || "";
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
