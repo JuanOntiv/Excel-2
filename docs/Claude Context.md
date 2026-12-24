@@ -124,7 +124,7 @@ A full-stack personal finance manager. Success criteria: a deployed, production-
 
 ## Deployment
 
-> **Target undecided.** The notes below describe the Vercel + Render setup. `docs/TODO.md` plans AWS and still asks to confirm whether any deployment exists; check with the user before relying on either.
+> **Live, and merging to `main` deploys it.** Vercel and Render serve the current `main` (checked 2026-12-23). The Render image does not run Alembic by itself, so schema changes need `alembic upgrade head` before the new code takes traffic. Whether to move to AWS is still undecided. See "Cómo retomar" in `docs/TODO.md` first.
 
 - **Frontend on Vercel, backend on Render.** The frontend is a client-routed SPA, so Vercel needs `frontend/vercel.json` rewriting every path to `/index.html` — the Vite preset does **not** add that fallback on its own. Without it every deep link 404s (`/login`, `/dashboard`), which also broke the session-expiry redirect, since `handleSessionExpired()` navigates hard rather than through React Router. The file must live in whatever directory Vercel has set as **Root Directory**.
 - CORS origins are no longer hardcoded in `main.py`: `CORS_ALLOWED_ORIGINS` (comma-separated) plus `CORS_ALLOWED_ORIGIN_REGEX` in `core/config.py`, so Render env vars can change them without a code edit. The regex covers Vercel preview deploys, which get a fresh subdomain per branch/commit — it is anchored to the project name on purpose; `.*\.vercel\.app` would open the API to anything hosted on Vercel.
