@@ -142,9 +142,31 @@ abierta y solo entonces renombrar la clave a `Content-Security-Policy`.
 estilos en línea. `font-src`/`style-src` cubren el `<link>` de Google Fonts de
 `index.html`.
 
-### 2. Variables de entorno en Render
+### 2. Variables de entorno del backend (Render o AWS)
+
+La imagen es la misma en cualquier proveedor; solo cambian estas variables.
+`PORT` lo define Render; en otro caso se usa 8000.
 
 ```
+ENVIRONMENT=production
+JWT_SECRET_KEY=<openssl rand -hex 32>
+# Se acepta la URL tal como la entrega el proveedor. En Neon, usar la conexion
+# directa (sin "-pooler"): la API ya tiene su propio pool y Alembic la necesita.
+DATABASE_URL=postgresql://usuario:clave@host/base?sslmode=require
+CORS_ALLOWED_ORIGINS=https://<frontend>
+# Opcional, para los previews de Vercel. Anclarlo siempre al proyecto.
+CORS_ALLOWED_ORIGIN_REGEX=^https://<proyecto>-[a-z0-9-]+\.vercel\.app$
+
+# IPs o rangos CIDR del proxy, separados por comas. NO usar "*": permitiria
+# falsificar la IP y saltarse las cuotas publicas. Sin definirla, todos los
+# visitantes comparten la IP del proxy y, con ella, la cuota de registro.
+FORWARDED_ALLOW_IPS=<rango del proxy>
+
+EMAIL_PROVIDER=resend
+RESEND_API_KEY=<clave>
+EMAIL_FROM=<remitente verificado>
+EMAIL_VERIFICATION_FRONTEND_ORIGIN=https://<frontend>
+
 # Cuotas (opcionales; formato "limite/segundos")
 RATE_LIMIT_ENABLED=true
 RATE_LIMIT_WRITE=120/60
@@ -165,10 +187,6 @@ CAPTCHA_LOGIN_FAILURE_THRESHOLD=2
 # Sesion: 14 dias en vez de 30 (el refresh token rota en cada uso)
 REFRESH_TOKEN_EXPIRE_DAYS=14
 
-# Apagar create_all: el esquema lo gobierna Alembic en el deploy.
-# Confirmar ANTES que el deploy corre `alembic upgrade head`.
-RUN_CREATE_ALL_ON_STARTUP=false
-
 # TrustedHostMiddleware: solo se registra en produccion Y si esto trae algo.
 # Dejarlo vacio hasta comprobar con que Host llega el health check de Render.
 ALLOWED_HOSTS=
@@ -178,6 +196,10 @@ En Vercel: `VITE_TURNSTILE_SITE_KEY` con la site key pública (ver
 `frontend/.env.example`).
 
 ### 3. Migraciones
+
+`backend/start.sh` ejecuta `alembic upgrade head` antes de abrir el puerto; si
+falla, la API no arranca. Con varias instancias, migrar en un paso previo para
+que no compitan al arrancar.
 
 Las migraciones recientes, en orden, son:
 
@@ -203,7 +225,7 @@ se pone rojo. Probar en local contra el mismo Postgres 15 del CI antes de subir.
 5. Login con 3 contraseñas malas → aparece el captcha; a los 5 → 429.
 6. DevTools recorriendo la app buscando violaciones de CSP (en Report-Only).
 7. Confirmar que un login real deja un `Log` con la IP verdadera (valida
-   `--proxy-headers`): `GET /logs/security` con una cuenta de admin.
+   `FORWARDED_ALLOW_IPS`): `GET /logs/security` con una cuenta de admin.
 
 ## Mantenimiento
 

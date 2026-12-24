@@ -31,12 +31,11 @@ _MAX_DETAIL = 500
 def client_ip(request: Optional[Request]) -> Optional[str]:
     """IP del cliente, best-effort.
 
-    Con uvicorn arrancado con `--proxy-headers` (ver docker/backend/Dockerfile)
-    Starlette ya resuelve `request.client.host` desde X-Forwarded-For, asi que
-    no hace falta parsear la cabecera a mano.
+    Uvicorn resuelve `request.client.host` desde X-Forwarded-For solo si la
+    conexion viene de un proxy listado en FORWARDED_ALLOW_IPS. Sin definirla,
+    detras de un proxy se obtiene la IP del proxy (ver docs/SECURITY.md).
 
-    NO es un dato de confianza: Render anade a X-Forwarded-For en vez de
-    reemplazarlo, asi que el primer valor lo pone el cliente. Vale para
+    NO es un dato de confianza: depende de esa configuracion. Vale para
     auditoria y para frenar accidentes, no para decidir autorizacion.
     """
     if request is None or request.client is None:

@@ -8,6 +8,7 @@ import time
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 
+from app.utils.database_url import normalize_database_url
 from app.utils.quota import Quota
 
 
@@ -58,16 +59,15 @@ class Settings:
     IS_PRODUCTION: bool = ENVIRONMENT.strip().lower() == "production"
 
     # --- Base de datos ---
-    DATABASE_URL: str = os.getenv(
+    DATABASE_URL: str = normalize_database_url(os.getenv(
         "DATABASE_URL",
         "postgresql+psycopg2://postgres:postgres@db:5432/finanzas_db"
-    )
+    ))
 
     # create_all() al arrancar es comodo en local, pero el esquema lo gobierna
-    # Alembic: en un despliegue es una escritura de esquema en cada boot. Se
-    # deja ACTIVO por defecto a proposito — apagarlo en un entorno donde el
-    # arranque no corre `alembic upgrade head` dejaria la BD sin tablas. Poner
-    # a "false" solo tras confirmar que las migraciones corren en el deploy.
+    # Alembic: en un despliegue es una escritura de esquema en cada boot. La
+    # imagen de Docker lo apaga porque start.sh ya migra; el default activo
+    # solo cubre arrancar uvicorn a mano, sin Docker ni Alembic.
     RUN_CREATE_ALL_ON_STARTUP: bool = _env_flag("RUN_CREATE_ALL_ON_STARTUP", True)
 
     # --- JWT ---
@@ -106,7 +106,7 @@ class Settings:
         o.strip()
         for o in os.getenv(
             "CORS_ALLOWED_ORIGINS",
-            "http://localhost:3000,https://excel-2-xypy.vercel.app",
+            "http://localhost:3000",
         ).split(",")
         if o.strip()
     ]
@@ -114,9 +114,10 @@ class Settings:
     # por commit, asi que no se pueden enumerar. Se acotan con un regex ligado
     # al nombre del proyecto: NO usar `.*\.vercel\.app` (abriria la API a
     # cualquier sitio alojado en Vercel).
-    CORS_ALLOWED_ORIGIN_REGEX: str = os.getenv(
-        "CORS_ALLOWED_ORIGIN_REGEX",
-        r"^https://excel-2-[a-z0-9-]+\.vercel\.app$",
+    # Ejemplo: ^https://mi-proyecto-[a-z0-9-]+\.vercel\.app$
+    # Vacio = None: solo valen los origenes de la lista.
+    CORS_ALLOWED_ORIGIN_REGEX: str | None = (
+        os.getenv("CORS_ALLOWED_ORIGIN_REGEX", "").strip() or None
     )
 
     # --- Cuotas de peticiones (ver utils/quota.py y core/rate_limits.py) ---

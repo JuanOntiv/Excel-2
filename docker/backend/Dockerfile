@@ -36,4 +36,7 @@ COPY backend/ .
 
 EXPOSE 8000
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# start.sh migra con Alembic, asi que create_all() sobra.
+ENV RUN_CREATE_ALL_ON_STARTUP=false
+
+CMD ["sh", "start.sh"]

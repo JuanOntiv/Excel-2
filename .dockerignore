@@ -10,7 +10,9 @@
 # ============================================
 # ARCHIVOS DE ENTORNO Y SENSIBLES
 # ============================================
-.env                  # Variables de entorno (claves, contraseñas)
+# Variables de entorno (claves, contraseñas)
+.env
+**/.env
 .env.local
 .env.*.local
 *.log
@@ -28,8 +30,8 @@ env/
 ENV/
 env.bak/
 venv.bak/
-__pycache__/
-*.py[cod]
+**/__pycache__/
+**/*.py[cod]
 *.so
 *.egg
 *.egg-info/

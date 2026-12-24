@@ -33,9 +33,7 @@ _DOCS_ENABLED = not settings.IS_PRODUCTION
 async def lifespan(_: FastAPI):
     # Sustituye a @app.on_event("startup"), que esta deprecado en FastAPI.
     # En produccion el esquema lo gobierna Alembic; create_all solo cubre el
-    # arranque en local. Ver RUN_CREATE_ALL_ON_STARTUP en core/config.py: sigue
-    # activo por defecto, porque apagarlo donde el deploy no corre
-    # `alembic upgrade head` dejaria la BD sin tablas.
+    # arranque a mano, sin Docker. Ver RUN_CREATE_ALL_ON_STARTUP en config.py.
     if settings.RUN_CREATE_ALL_ON_STARTUP:
         init_db()
     yield
@@ -60,8 +58,8 @@ app.add_middleware(SecurityHeadersMiddleware)
 
 app.add_middleware(
     CORSMiddleware,
-    # Fijos (dev local + dominio de produccion) y, ademas, los deploys de
-    # preview de Vercel via regex — cada rama genera un subdominio nuevo.
+    # Lista fija y, si se define, un regex para los deploys de preview de
+    # Vercel — cada rama genera un subdominio nuevo.
     allow_origins=settings.CORS_ALLOWED_ORIGINS,
     allow_origin_regex=settings.CORS_ALLOWED_ORIGIN_REGEX,
     allow_credentials=True,

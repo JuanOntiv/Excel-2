@@ -6,19 +6,16 @@ Estado revisado el 23 de diciembre de 2026. Las funciones principales están imp
 
 Leer `CLAUDE.md`, `AGENTS.md` y esta sección, consultar `git status --short` y trabajar un paso por chat. Al cerrar cada paso, anotar aquí el resultado, las comprobaciones y lo que falta.
 
-**Punto de partida.** La rama `fix/fechas-locales` contiene fechas locales, dependencias, zona horaria, auditorías obligatorias y retirada de código muerto. El CI pasó completo en `5b4509b`. Falta fusionarla en `main`. En el árbol quedan a propósito, sin commitear, `docker/backend/Dockerfile`, `ci/terraform/` y `ci/Jenkinsfile.trash/`.
+**Punto de partida.** La rama `fix/fechas-locales` contiene fechas locales, dependencias, zona horaria, auditorías obligatorias y retirada de código muerto. El CI pasó completo en `5b4509b`. Falta fusionarla en `main`. En el árbol quedan a propósito, sin commitear, `ci/terraform/` y `ci/Jenkinsfile.trash/`.
 
-> **Fusionar en `main` despliega a producción.** El 23 de diciembre se comprobó que Vercel publicó el PR #7 al fusionarlo y que el backend de Render ya sirve sus rutas nuevas. No fusionar sin resolver el paso 1.
+> **Decisión del 23 de diciembre de 2026.** El despliegue actual se ignora y se borrará; no hay que conciliar su base. Se hará un despliegue temporal en AWS solo para probar. El destino final es Vercel (frontend), Render (backend) y Neon (PostgreSQL), con cuentas o servicios nuevos y sin perder la facilidad de pasar a AWS. Hasta borrar el actual, fusionar en `main` todavía lo actualiza.
 
-1. **URGENTE: comprobar las migraciones de producción.** El `CMD` de `docker/backend/Dockerfile` no ejecuta Alembic (solo lo hace Compose) y `create_all()` crea tablas, pero no añade columnas. Si Render no tiene un comando previo al despliegue, faltarán `users.email_verified` y `users.recovery_version` y fallará el login con 500.
-   - Iniciar sesión en la app publicada y revisar los logs de Render.
-   - Hacer una copia de la base y consultar `alembic current`; el valor esperado es `81f04fd10c77`. Si está atrasada, revisar si `create_all()` ya creó `email_verifications`, `account_recoveries` o `recurring_failure_notices`: en ese caso `upgrade head` fallará por tabla existente y hay que conciliar antes, sin usar `stamp head` a ciegas, porque omitiría columnas y valores del ENUM.
-   - Dejar `alembic upgrade head` como paso automático del despliegue y después poner `RUN_CREATE_ALL_ON_STARTUP=false`.
-2. **Revisar las variables de Render.** Sin `EMAIL_PROVIDER=resend`, `RESEND_API_KEY` y `EMAIL_FROM`, el registro responde 503 en producción. `EMAIL_VERIFICATION_FRONTEND_ORIGIN` debe ser el origen HTTPS del frontend o los enlaces apuntarán a localhost. Comprobar también que `JWT_SECRET_KEY` tenga al menos 32 bytes. Requiere acceso de Juan al panel y una cuenta de Resend (ver «Prueba real con Resend»).
-3. **Fusionar `fix/fechas-locales`** una vez resuelto el paso 1, y comprobar en producción login, un movimiento creado por la tarde y las recurrentes.
-4. **Decidir el destino: seguir en Render y Vercel o pasar a AWS.** De ello dependen la CSP (`frontend/vercel.json` aún lleva el host de ejemplo `TU-API`), `ALLOWED_HOSTS`, el cron de `run_scheduled_finances`, la purga de logs y el CD.
-5. **Resolver el cambio pendiente del Dockerfile.** `--forwarded-allow-ips=*` permite falsificar la IP y saltarse los límites públicos por IP. Decidirlo con la arquitectura del paso 4, no commitearlo tal cual.
-6. **Decidir qué hacer con las carpetas sueltas.** `ci/Jenkinsfile.trash/` es copia de un archivo que ya está en el historial; `ci/terraform/` tiene casi todos los archivos vacíos. También quedan `backend/app/db/dba.py.bak` y `docs/Jenkins.md` por revisar.
+1. **Fusionar `fix/fechas-locales`** en `main`.
+2. **Backend portable: hecho el 23 de diciembre, sin commitear.** `backend/start.sh` migra y arranca Uvicorn en `PORT`; la imagen apaga `create_all()`; se aceptan URLs `postgres://` y contraseñas codificadas; el pool descarta conexiones cerradas; CORS solo permite localhost por defecto. Variables en `docs/SECURITY.md`.
+3. **Imagen probada en local** como en producción: base PostgreSQL 15 vacía, sin volúmenes, `ENVIRONMENT=production` y `PORT` propio. Pasaron las 159 pruebas de backend, `alembic check`, CORS y parada limpia. Quedan para cuando exista cada servicio: `FORWARDED_ALLOW_IPS`, el host `TU-API` de la CSP y la conexión real con Neon.
+4. **Desplegar temporalmente en AWS**, primero a mano y con alerta de presupuesto. Probar de extremo a extremo, documentar y destruir los recursos.
+5. **Desplegar en Neon, Render y Vercel**: variables, Resend, CAPTCHA, cron de `run_scheduled_finances` y purga de logs. Comprobar todo antes de borrar el despliegue viejo.
+6. **Terraform, solo si compensa.** `ci/terraform/` es un ejemplo básico; decidir también sobre `ci/Jenkinsfile.trash/`, `backend/app/db/dba.py.bak` y `docs/Jenkins.md`.
 7. **Pasada de diseño y README.** Recorrer las pantallas en claro y oscuro, a 375 y 1366 px; después completar el README con capturas, arquitectura, pruebas y licencia.
 
 **Para repetir la validación.** Usar siempre PostgreSQL desechable en otro puerto: la suite trunca tablas. Backend: `DATABASE_URL=... pytest ci`. Frontend: `npm test`, `npm run lint` y `npm run build`. Los recorridos de navegador se hicieron con scripts temporales de Playwright que no están en el repositorio; convertirlos en pruebas permanentes queda como mejora opcional.
@@ -155,7 +152,9 @@ Validación del 6 de diciembre de 2026: pasaron 15 pruebas enfocadas de migraci�
 - [x] Eliminar `backend/app/db/session.py` y `backend/app/routes_bak/`, que nadie importaba.
 - [x] Revisar npm: `npm audit` detectó 23 paquetes afectados; `npm audit fix` actualizó el lockfile dentro de los rangos existentes y después informó cero vulnerabilidades. `npm audit --omit=dev` también informó cero. En una copia temporal con Node 26 pasaron siete pruebas, lint y build; el build mantiene el aviso de bundle mayor a 500 kB. Verificar el workflow real con Node 20 en GitHub.
 
-## Despliegue en AWS
+## Despliegue temporal en AWS
+
+Solo para probar y aprender; el destino final es Vercel, Render y Neon.
 
 ### 1. Manual, para aprender
 
