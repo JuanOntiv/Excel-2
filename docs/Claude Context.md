@@ -8,7 +8,7 @@ A full-stack personal finance manager. Success criteria: a deployed, production-
 
 ## Stack
 
-- **Backend**: FastAPI, SQLModel, PostgreSQL, Alembic, Docker Compose, bcrypt (direct, not via `passlib` — compatibility issues with modern bcrypt), JWT (access + refresh, refresh tokens stored as SHA-256 hashes, rotated on use), `openpyxl` (server-side XLSX generation for the transactions export)
+- **Backend**: FastAPI, SQLModel, PostgreSQL, Alembic, Docker Compose, bcrypt (direct, not via `passlib` — compatibility issues with modern bcrypt), JWT via PyJWT (access + refresh, refresh tokens stored as SHA-256 hashes, rotated on use), `openpyxl` (server-side XLSX generation for the transactions export)
 - **Frontend**: React + TypeScript + Vite, Tailwind CSS **v4** (not v3 — this matters, see below), Zustand (in-memory store layer for all entity data — see gotcha #13), Context API (auth, theme, toast, confirm, notifications), Recharts, React Router, Axios
 - **Docker-first**: everything runs via `docker compose`; migrations run via `docker compose exec backend alembic ...` from the host.
 
