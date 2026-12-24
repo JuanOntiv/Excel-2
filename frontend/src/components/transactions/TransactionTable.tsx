@@ -1,6 +1,6 @@
 import { Fragment, useState } from "react";
 import { Pencil, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
-import { formatCurrency } from "../../utils/date";
+import { formatCurrency, formatDateOnly } from "../../utils/date";
 import { categoryColor } from "../../utils/categoryColor";
 import type { Transaction, Category } from "../../types";
 
@@ -120,7 +120,7 @@ export function TransactionTable({ transactions, categories, onEdit, onDelete }:
                   {categoryName(t.category_id)}
                 </span>
               </td>
-              <td className="hidden sm:table-cell px-4 py-3 text-ink-muted-light dark:text-ink-muted-dark whitespace-nowrap">{new Date(t.date).toLocaleDateString("es-MX")}</td>
+              <td className="hidden sm:table-cell px-4 py-3 text-ink-muted-light dark:text-ink-muted-dark whitespace-nowrap">{formatDateOnly(t.date)}</td>
               <td className="px-2 sm:px-4 py-3 text-right font-medium font-mono tabular-nums whitespace-nowrap">{formatCurrency(t.amount)}</td>
               {showActions && (
                 <td className="px-2 sm:px-4 py-3">
@@ -165,7 +165,7 @@ export function TransactionTable({ transactions, categories, onEdit, onDelete }:
                       </div>
                       <div>
                         <span className="block text-xs font-medium text-ink-muted-light dark:text-ink-muted-dark mb-1">Fecha</span>
-                        <span className="text-ink-light dark:text-ink-dark">{new Date(t.date).toLocaleDateString("es-MX")}</span>
+                        <span className="text-ink-light dark:text-ink-dark">{formatDateOnly(t.date)}</span>
                       </div>
                       <div>
                         <span className="block text-xs font-medium text-ink-muted-light dark:text-ink-muted-dark mb-1">Monto</span>

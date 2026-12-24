@@ -1,4 +1,5 @@
 import type { RecurringTransaction, Transaction, TransactionType } from "../types";
+import { todayKey } from "../utils/date";
 import type { PeriodRange } from "../utils/date";
 
 export function byType(transactions: Transaction[], type: TransactionType): Transaction[] {
@@ -19,16 +20,6 @@ export function byPeriod(transactions: Transaction[], range: PeriodRange): Trans
   });
 }
 
-// Fecha local en YYYY-MM-DD. NO se usa toISOString() (como formatDate en
-// utils/date) porque eso convierte a UTC: a las 19:00 en México ya devolvería
-// el día siguiente.
-function todayLocal(): string {
-  const now = new Date();
-  const mm = String(now.getMonth() + 1).padStart(2, "0");
-  const dd = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${mm}-${dd}`;
-}
-
 /**
  * Equivalente en cliente de GET /recurring-transactions/pending-confirmation/list:
  * recurrencias activas con auto_execute=false cuya next_execution ya venció, es
@@ -41,7 +32,7 @@ function todayLocal(): string {
  * real la sigue decidiendo el servidor, esto solo decide qué se muestra.
  */
 export function pendingConfirmation(items: RecurringTransaction[]): RecurringTransaction[] {
-  const today = todayLocal();
+  const today = todayKey();
   return items.filter(
     (r) =>
       r.is_active &&

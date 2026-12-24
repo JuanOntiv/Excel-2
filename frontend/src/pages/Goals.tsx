@@ -8,7 +8,7 @@ import { GoalFormModal } from "../components/goals/GoalFormModal";
 import { NotificationBell } from "../components/notifications/NotificationBell";
 import { useConfirm } from "../context/ConfirmContextValue";
 import { useToast } from "../context/ToastContextValue";
-import { formatCurrency } from "../utils/date";
+import { formatCurrency, formatDateOnly } from "../utils/date";
 import type { Goal, GoalProgress, GoalType, GoalStatus } from "../types";
 
 const TYPE_LABELS: Record<GoalType, string> = {
@@ -205,9 +205,9 @@ function GoalCard({ goal, walletName, categoryName, onEdit, onDelete, onCancel, 
       </div>
 
       {goal.can_close && (
-        <div role="status" className="mt-4 rounded-lg border border-accent bg-accent-soft p-3 text-sm text-ink-light dark:text-ink-dark">
+        <div role="status" className="mt-4 rounded-lg border border-accent bg-accent-soft dark:bg-accent/15 p-3 text-sm text-ink-light dark:text-ink-dark">
           <p>{goal.goal_type === "expense_limit" ? "Has rebasado el límite de gasto." : "Has alcanzado el objetivo."} Puedes cerrar la meta o mantenerla abierta hasta el fin del periodo.</p>
-          <button onClick={onClose} className="mt-2 font-medium text-accent-dark dark:text-accent underline">Cerrar meta</button>
+          <button onClick={onClose} className="mt-2 font-medium text-accent dark:text-accent-dark underline">Cerrar meta</button>
         </div>
       )}
 
@@ -220,7 +220,7 @@ function GoalCard({ goal, walletName, categoryName, onEdit, onDelete, onCancel, 
       )}
 
       <p className="mt-1 text-xs text-ink-muted-light dark:text-ink-muted-dark">
-        {new Date(goal.start_date).toLocaleDateString("es-MX")} — {new Date(goal.end_date).toLocaleDateString("es-MX")}
+        {formatDateOnly(goal.start_date)} — {formatDateOnly(goal.end_date)}
       </p>
     </div>
   );

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
+import { todayKey } from "../../utils/date";
 import { X } from "lucide-react";
 import type { Transaction, Category, TransactionType, Wallet } from "../../types";
 import { sanitizeAmountInput, parseAmountInput } from "../../utils/numberInput";
@@ -26,7 +27,7 @@ export function TransactionFormModal({ type, categories, wallets, defaultWalletI
   const [name, setName] = useState(transaction?.name ?? "");
   const [description, setDescription] = useState(transaction?.description ?? "");
   const [amount, setAmount] = useState(transaction?.amount?.toString() ?? "");
-  const [date, setDate] = useState(transaction?.date ? transaction.date.split("T")[0] : new Date().toISOString().split("T")[0]);
+  const [date, setDate] = useState(transaction?.date ? transaction.date.split("T")[0] : todayKey());
   const [selectedCategoryId, setCategoryId] = useState(transaction?.category_id ?? "");
   // Al editar manda la cartera real de la transacción; al crear, la del contexto.
   const [walletId, setWalletId] = useState<string>(

@@ -1,6 +1,6 @@
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { ChartTooltip } from "./ChartTooltip";
-import { getPeriodRange } from "../../utils/date";
+import { formatDateKey, getPeriodRange } from "../../utils/date";
 import type { Transaction } from "../../types";
 import type { Period } from "../../utils/date";
 
@@ -32,10 +32,6 @@ const MONTH_THRESHOLD_DAYS = 365;
 // "Todo" con muchos años de historial), se permite scroll en vez de barras
 // ilegibles.
 const MAX_BUCKETS_BEFORE_SCROLL = 60;
-
-function fmtDate(d: Date) {
-  return d.toISOString().split("T")[0];
-}
 
 function monthShort(d: Date) {
   return d.toLocaleDateString("es-MX", { month: "short" });
@@ -88,7 +84,7 @@ function buildBuckets(transactions: Transaction[], period: Period): { buckets: B
     for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
       buckets.push({
         label: d.toLocaleDateString("es-MX", { day: "numeric", month: "short" }),
-        total: totals.get(fmtDate(d)) ?? 0,
+        total: totals.get(formatDateKey(d)) ?? 0,
       });
     }
     return { buckets, granularity };
@@ -103,7 +99,7 @@ function buildBuckets(transactions: Transaction[], period: Period): { buckets: B
 
       let total = 0;
       for (const d = new Date(weekStart); d <= weekEnd; d.setDate(d.getDate() + 1)) {
-        total += totals.get(fmtDate(d)) ?? 0;
+        total += totals.get(formatDateKey(d)) ?? 0;
       }
       buckets.push({ label: weekLabel(weekStart, weekEnd), total });
     }

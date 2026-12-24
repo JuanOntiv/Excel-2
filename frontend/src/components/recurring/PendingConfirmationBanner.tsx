@@ -1,6 +1,6 @@
 import { AlertCircle } from "lucide-react";
 import type { RecurringTransaction } from "../../types";
-import { formatCurrency } from "../../utils/date";
+import { formatCurrency, formatDateOnly } from "../../utils/date";
 
 interface Props {
   pending: RecurringTransaction[];
@@ -22,7 +22,7 @@ export function PendingConfirmationBanner({ pending, onConfirm, onSkip }: Props)
       <div className="flex flex-col gap-2">
         {pending.map((trx) => (
           <div key={trx.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span>{trx.name} — {formatCurrency(trx.amount)} · {trx.next_execution}</span>
+            <span>{trx.name} — {formatCurrency(trx.amount)} · {formatDateOnly(trx.next_execution)}</span>
             <div className="flex gap-2">
             <button onClick={() => onSkip(trx)} className="px-3 py-1 rounded-lg border border-line-light dark:border-line-dark text-xs font-medium">Omitir</button>
             <button

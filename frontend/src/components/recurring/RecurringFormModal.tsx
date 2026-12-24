@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
+import { todayKey } from "../../utils/date";
 import { X } from "lucide-react";
 import { useCategories } from "../../hooks/useCategories";
 import type { RecurringTransaction, TransactionType, RecurringFrequency } from "../../types";
@@ -35,7 +36,7 @@ export function RecurringFormModal({ recurring, onClose, onSubmit }: Props) {
   const [amount, setAmount] = useState(recurring?.amount?.toString() ?? "");
   const [type, setType] = useState<TransactionType>(recurring?.type ?? "expense");
   const [frequency, setFrequency] = useState<RecurringFrequency>(recurring?.frequency ?? "Monthly");
-  const [startDate, setStartDate] = useState(recurring?.start_date ?? new Date().toISOString().split("T")[0]);
+  const [startDate, setStartDate] = useState(recurring?.start_date ?? todayKey());
   const [autoExecute, setAutoExecute] = useState(recurring?.auto_execute ?? true);
   const [selectedCategoryId, setCategoryId] = useState(recurring?.category_id ?? "");
   const [error, setError] = useState<string | null>(null);

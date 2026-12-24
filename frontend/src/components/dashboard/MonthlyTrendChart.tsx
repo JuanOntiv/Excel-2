@@ -1,6 +1,6 @@
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 import { ChartTooltip } from "../charts/ChartTooltip";
-import { getPeriodRange, PERIOD_NOUN } from "../../utils/date";
+import { formatDateKey, getPeriodRange, PERIOD_NOUN } from "../../utils/date";
 import type { Period } from "../../utils/date";
 import type { Transaction } from "../../types";
 
@@ -25,9 +25,9 @@ function mondayOf(d: Date): Date {
 }
 
 function bucketKey(d: Date, g: Granularity): string {
-  if (g === "day") return d.toISOString().slice(0, 10);
-  if (g === "week") return mondayOf(d).toISOString().slice(0, 10);
-  return d.toISOString().slice(0, 7);
+  if (g === "day") return formatDateKey(d);
+  if (g === "week") return formatDateKey(mondayOf(d));
+  return formatDateKey(d).slice(0, 7);
 }
 
 function bucketLabel(d: Date, g: Granularity): string {

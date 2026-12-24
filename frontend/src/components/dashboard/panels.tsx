@@ -1,7 +1,7 @@
 import { type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight, ArrowUpRight, ArrowDownRight, Target, Wallet as WalletIcon, Receipt, Star } from "lucide-react";
-import { formatCurrency } from "../../utils/date";
+import { formatCurrency, formatDateOnly } from "../../utils/date";
 import { categoryColor } from "../../utils/categoryColor";
 import type { GoalProgress, Wallet, Transaction, Category } from "../../types";
 
@@ -213,7 +213,7 @@ export function RecentTransactionsPreview({
                     <p className="truncate text-[15px] font-medium text-ink-light dark:text-ink-dark">{t.name}</p>
                     <p className="truncate text-sm text-ink-muted-light dark:text-ink-muted-dark">
                       {cat?.name ?? "Sin categoría"} ·{" "}
-                      {new Date(t.date).toLocaleDateString("es-MX", { day: "numeric", month: "short" })}
+                      {formatDateOnly(t.date, { day: "numeric", month: "short" })}
                     </p>
                   </div>
                 </div>

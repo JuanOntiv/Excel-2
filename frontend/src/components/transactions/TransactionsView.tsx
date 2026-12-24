@@ -18,7 +18,7 @@ import { EMPTY_FILTERS, applyFilters } from "./transactionFilters";
 import type { TxFilters } from "./transactionFilters";
 import { TransactionFormModal } from "./TransactionFormModal";
 import { NotificationBell } from "../notifications/NotificationBell";
-import { formatCurrency, getPeriodRange, PERIOD_OPTIONS, PERIOD_COMPARISON_LABEL } from "../../utils/date";
+import { formatCurrency, formatDateOnly, getPeriodRange, PERIOD_OPTIONS, PERIOD_COMPARISON_LABEL } from "../../utils/date";
 import type { Transaction, TransactionType } from "../../types";
 import type { Period } from "../../utils/date";
 
@@ -262,7 +262,7 @@ export function TransactionsView({ type }: { type: TransactionType }) {
             <SummaryCard
               label="Mayor movimiento"
               value={highest ? formatCurrency(highest.amount) : "—"}
-              subtitle={highest ? `${highest.name} · ${new Date(highest.date).toLocaleDateString("es-MX")}` : null}
+              subtitle={highest ? `${highest.name} · ${formatDateOnly(highest.date)}` : null}
               icon={<Trophy size={20} />}
             />
             <SummaryCard

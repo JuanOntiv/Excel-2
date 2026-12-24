@@ -25,8 +25,8 @@ export function GoalFormModal({ goal, onClose, onSubmit }: Props) {
   const [description, setDescription] = useState(goal?.description ?? "");
   const [goalType, setGoalType] = useState<GoalType>(goal?.goal_type ?? "income");
   const [targetAmount, setTargetAmount] = useState(goal?.target_amount?.toString() ?? "");
-  const [startDate, setStartDate] = useState(goal?.start_date ?? "");
-  const [endDate, setEndDate] = useState(goal?.end_date ?? "");
+  const [startDate, setStartDate] = useState(goal?.start_date.slice(0, 10) ?? "");
+  const [endDate, setEndDate] = useState(goal?.end_date.slice(0, 10) ?? "");
   const [walletId, setWalletId] = useState(goal?.wallet_id ?? "");
   const [categoryId, setCategoryId] = useState(goal?.category_id ?? "");
 

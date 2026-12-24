@@ -10,6 +10,7 @@ import { PendingConfirmationBanner } from "../components/recurring/PendingConfir
 import { NotificationBell } from "../components/notifications/NotificationBell";
 import { useConfirm } from "../context/ConfirmContextValue";
 import { useToast } from "../context/ToastContextValue";
+import { formatDateOnly } from "../utils/date";
 import type { RecurringTransaction } from "../types";
 
 export default function Recurring() {
@@ -84,7 +85,7 @@ export default function Recurring() {
 
   async function handlePending(t: RecurringTransaction, skip: boolean) {
     const action = skip ? "Omitir" : "Confirmar";
-    if (!(await confirm(`¿${action} "${t.name}" del ${t.next_execution}?`))) return;
+    if (!(await confirm(`¿${action} "${t.name}" del ${formatDateOnly(t.next_execution)}?`))) return;
     try {
       await useRecurringStore.getState().resolvePending(t.id, t.next_execution, skip);
       toast.success(skip ? "Fecha omitida." : "Movimiento registrado.");
