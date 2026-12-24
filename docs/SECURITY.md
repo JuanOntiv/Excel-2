@@ -210,5 +210,4 @@ se pone rojo. Probar en local contra el mismo Postgres 15 del CI antes de subir.
 - `python -m app.scripts.purge_logs --months 6 --apply` poda la tabla `logs`.
   Los eventos SECURITY la hacen crecer mucho más rápido que antes, y
   `hard_delete_user_admin` borra logs fila a fila desde Python.
-- El CI corre `pip-audit` y `npm audit --omit=dev` con `continue-on-error`.
-  Cuando el ruido esté bajo control, quitar el flag para que fallen de verdad.
+- El CI corre `pip-audit` y `npm audit --omit=dev`, y falla si hay avisos.
