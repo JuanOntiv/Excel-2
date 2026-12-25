@@ -3,15 +3,11 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  /* Tipografía: display con carácter para headers, sans limpia para texto largo, mono para montos */
-  --font-sans: "Public Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-display: "Bricolage Grotesque", "Public Sans", ui-sans-serif, system-ui, sans-serif;
+  /* Tipografía: una sola familia; --font-display y --font-brand se conservan como alias. */
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
-  /* Marca: solo para el nombre de la app junto al logo (ver <Wordmark /> en components/brand/Logo.tsx).
-     Fraunces se eligió sobre Playfair Display por su eje óptico (opsz): el logotipo se
-     compone a ~19px y Playfair, didone de contraste extremo, adelgaza ahí los trazos finos.
-     El respaldo es serif a propósito, para no saltar a la sans del resto de la UI si falla la carga. */
-  --font-brand: "Fraunces", ui-serif, Georgia, "Times New Roman", serif;
+  --font-brand: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
 
   /* Escala tipográfica ampliada (más grande y con más aire que el default de Tailwind) */
   --text-xs: 0.8125rem;
@@ -59,6 +55,108 @@
   /* Estados (valores probados con contraste AA sobre superficies claras y oscuras) */
   --color-positive: #047857;
   --color-negative: #dc2626;
+}
+
+/* Tokens del rediseño. Cambian de valor con .dark, así que `bg-card` no necesita variante `dark:`.
+   Los tokens de @theme de arriba son los anteriores y conviven hasta migrar todas las pantallas. */
+:root {
+  --canvas: #f1f2f2;
+  --card: #ffffff;
+  --ink: #17191c;
+  --muted: #585d68;
+  --line: #e6e6e3;
+  --track: #e9e9e6;
+  --chip: #ededea;
+  --hero: #17191c;
+  --lime: #c4ee3d;
+  --wine: #6a1828;
+  --gold: #e9b03c;
+  --bar: #b9bdc4;
+  --income: #17693f;
+  --danger: #b3261e;
+  --field: #868b94;
+  --on-accent: #17191c;
+  --chart: #6a1828;
+  --card-radius: 1.625rem; /* 26px en móvil */
+}
+
+@media (width >= 48rem) {
+  :root {
+    --card-radius: 1.75rem; /* 28px */
+  }
+}
+
+.dark {
+  --canvas: #0f1012;
+  --card: #1b1d20;
+  --ink: #f3f4f4;
+  --muted: #a9adb3;
+  --line: #303338;
+  --track: #383b41;
+  --chip: #303338;
+  --hero: #2a2e34;
+  --lime: #c4ee3d;
+  --wine: #741c2d;
+  --gold: #e9b03c;
+  --bar: #5b6068;
+  --income: #7fd3a4;
+  --danger: #ff9d8f;
+  --field: #7a808a;
+  --on-accent: #17191c;
+  --chart: #c4ee3d;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-track: var(--track);
+  --color-chip: var(--chip);
+  --color-hero: var(--hero);
+  --color-lime: var(--lime);
+  --color-wine: var(--wine);
+  --color-gold: var(--gold);
+  --color-bar: var(--bar);
+  --color-income: var(--income);
+  --color-danger: var(--danger);
+  --color-field: var(--field);
+  --color-on-accent: var(--on-accent);
+  --color-chart: var(--chart);
+
+  --radius-card: var(--card-radius);
+  --radius-control: 1rem;
+  --radius-chip: 0.75rem;
+}
+
+/* Foco visible con teclado. Va en la capa base para que un componente con su
+   propio anillo pueda sustituirlo con utilidades. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  /* Sobre las superficies de color, el anillo cambia para no perder contraste. */
+  :is(.bg-hero, .bg-wine) :focus-visible {
+    outline-color: var(--lime);
+  }
+
+  :is(.bg-lime, .bg-gold) :focus-visible {
+    outline-color: var(--on-accent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Aplica las fuentes por defecto a toda la app. */
