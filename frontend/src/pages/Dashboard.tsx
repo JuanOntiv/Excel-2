@@ -60,10 +60,11 @@ function Loaded({
   return <div role="status" aria-label="Cargando" className={`min-h-48 animate-pulse rounded-card bg-card ${className}`} />;
 }
 
-function incomeCaption(data: MonthOverview): string {
+function incomeCaption(data: MonthOverview): ReactNode {
   const [first, second] = data.topIncome.map((t) => `${t.name} ${formatCurrencyShort(t.amount)}`);
   if (!first) return "Nada ha entrado este mes";
-  return second ? `${first} y ${second}` : first;
+  // En móvil la tarjeta es media pantalla: solo cabe el más alto.
+  return second ? <>{first}<span className="max-md:hidden"> y {second}</span></> : first;
 }
 
 function expenseCaption(weeks: MonthOverview["weeks"]): string {

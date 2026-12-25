@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { formatCurrencyShort } from "../../utils/date";
 import { Card } from "../ui/Card";
 import { BigFigure } from "./BigFigure";
@@ -5,7 +6,7 @@ import { BigFigure } from "./BigFigure";
 interface MonthStatCardProps {
   title: string;
   amount: number;
-  caption: string;
+  caption: ReactNode;
   bars: number[];
   barClass: string;
   className?: string;

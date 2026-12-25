@@ -1,3 +1,4 @@
+import { UpcomingCard } from "../src/components/home/UpcomingCard";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -93,7 +94,7 @@ describe("inicio", () => {
     load();
     show();
     expect(within(card("Entró")).getByText("$21,000")).toBeInTheDocument();
-    expect(within(card("Entró")).getByText("Nómina $11,500 y Aguinaldo $9,500")).toBeInTheDocument();
+    expect(card("Entró")).toHaveTextContent("Nómina $11,500 y Aguinaldo $9,500");
     expect(within(card("Salió")).getByText("$13,260")).toBeInTheDocument();
     expect(within(card("Salió")).getByText("La semana del 22 fue la más cara")).toBeInTheDocument();
     expect(within(card("Lo último")).getByText("−$1,240.00")).toBeInTheDocument();
@@ -106,6 +107,17 @@ describe("inicio", () => {
     expect(within(card("Viaje a Oaxaca")).getByText("$3,500 de $5,000")).toBeInTheDocument();
     expect(within(card("Lo que viene")).getByText("Sábado 26, Internet")).toBeInTheDocument();
     expect(within(card("Lo que viene")).getByText("$3,881")).toBeInTheDocument();
+  });
+
+  it("un pago que se repite cuenta una vez, con su total", () => {
+    const pay = (id: string, name: string, amount: number, date: string) => ({ id, name, amount, date, source: "recurring" as const });
+    render(
+      <MemoryRouter>
+        <UpcomingCard today="2026-12-25" payments={[pay("a:2026-12-26", "Café", 65, "2026-12-26"),
+          pay("a:2026-12-27", "Café", 65, "2026-12-27"), pay("b:2026-12-29", "Gimnasio", 250, "2026-12-29")]} />
+      </MemoryRouter>,
+    );
+    expect(card("Lo que viene")).toHaveTextContent("Sábado 26, Café (2 pagos)$130Martes 29, Gimnasio$250");
   });
 
   it("el enlace a Metas mide al menos 44 px", () => {
