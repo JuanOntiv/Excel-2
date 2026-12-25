@@ -135,4 +135,45 @@ describe("pantalla de categorías", () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Categoría eliminada."));
     expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ confirmLabel: "Eliminar" }));
   });
+
+  it("elige un icono al crear, con vista previa y búsqueda sin acentos", async () => {
+    mock.onPost("/categories/").reply(201, category("Toby", { user_id: "u" }));
+    mock.onPatch("/categories/Toby/preferences").reply(200, {});
+    const user = show([]);
+    await user.click(screen.getByRole("button", { name: "Nueva categoría" }));
+    expect(screen.getByTestId("vista-previa")).toHaveTextContent("?");
+    await user.type(screen.getByLabelText("Nombre"), "Toby");
+    await user.type(screen.getByRole("searchbox", { name: "Buscar icono" }), "telefono{Enter}");
+    expect(mock.history.post).toHaveLength(0);
+    await user.clear(screen.getByRole("searchbox", { name: "Buscar icono" }));
+    await user.type(screen.getByRole("searchbox", { name: "Buscar icono" }), "perro");
+    await user.click(screen.getByRole("button", { name: "Perro" }));
+    expect(screen.getByTestId("vista-previa").querySelector("svg.lucide-dog")).not.toBeNull();
+    await user.click(screen.getByRole("button", { name: "Color #9a3412" }));
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(mock.history.patch).toHaveLength(1));
+    expect(JSON.parse(mock.history.patch[0].data)).toEqual({ color: "#9a3412", icon: "dog" });
+  });
+
+  it("en una de Finsy el icono se cambia y se puede volver al de siempre", async () => {
+    mock.onPatch("/categories/Comida/preferences").reply(200, {});
+    const user = show([category("Comida")]);
+    const mark = () => screen.getByRole("button", { name: "Cambiar icono de Comida" });
+    await user.click(mark());
+    // Enfocar el buscador abriría el teclado en el teléfono.
+    expect(screen.getByRole("searchbox", { name: "Buscar icono" })).not.toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Pizza" }));
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(mark().querySelector("svg.lucide-pizza")).not.toBeNull());
+    await user.click(mark());
+    await user.click(screen.getByRole("button", { name: "El de siempre" }));
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(mark().querySelector("svg.lucide-utensils")).not.toBeNull());
+    expect(mock.history.patch.map((r) => JSON.parse(r.data))).toEqual([{ icon: "pizza" }, { icon: null }]);
+  });
+
+  it("una clave de icono desconocida muestra la inicial", () => {
+    show([category("Rara", { user_id: "u", icon: "no-existe" })]);
+    expect(within(section("Tuyas")).getByText("R")).toBeInTheDocument();
+  });
 });

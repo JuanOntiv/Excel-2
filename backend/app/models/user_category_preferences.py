@@ -12,6 +12,8 @@ if TYPE_CHECKING:
 class UserCategoryPreferenceUpdate(SQLModel):
     is_hidden: Optional[bool] = None
     color: Optional[str] = None
+    # Clave del catálogo del frontend; null vuelve al icono de siempre.
+    icon: Optional[str] = Field(default=None, schema_extra={"pattern": r"^[a-z][a-z0-9-]{0,29}$"})
 
 
 class UserCategoryPreferenceRead(SQLModel):
@@ -20,6 +22,7 @@ class UserCategoryPreferenceRead(SQLModel):
     category_id: UUID
     is_hidden: bool
     color: Optional[str] = None
+    icon: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 
@@ -37,6 +40,7 @@ class UserCategoryPreference(SQLModel, table=True):
 
     is_hidden: bool = Field(default=False, nullable=False)
     color: Optional[str] = Field(default=None, sa_column_kwargs={}, max_length=7)  # ej. "#0f766e"
+    icon: Optional[str] = Field(default=None, max_length=30)  # ej. "paw"
 
     created_at: datetime = Field(default_factory=datetime.now, nullable=False)
     updated_at: datetime = Field(default_factory=datetime.now, nullable=False)

@@ -26,7 +26,7 @@ A full-stack personal finance manager. Success criteria: a deployed, production-
 
 6. **The wallet "default" concept is resolved — it's a real row, not purely implicit.** `create_default_wallet()` (`app/services/wallets.py`) runs once when the emailed registration link is confirmed (`services/email_verification.py`) and materializes an actual `Wallet` row (name "General", `is_default=True`). `GET /wallets` returns it alongside custom wallets; `Wallets.tsx` renders it first, as the large dark card, with no delete button, and no rules panel (rules don't apply to it — it's not rule-assignable, it's just "everything"). Its balance is still computed on the fly from transactions, never cached on the row. Only one `is_default=True` row should ever exist per user — don't add a second path that creates one.
 
-7. **Category visibility (`is_hidden`) is NOT a column on `Category`.** It lives in a separate `UserCategoryPreference` table (`user_category_preferences`), keyed by `(user_id, category_id)`, because `Category` rows can be **global** (`user_id = null`, shared across all users) — putting `is_hidden` directly on `Category` would hide it for every user at once. This was caught and fixed before it shipped; don't reintroduce it. Same table also holds `color` (per-user custom color for a category, including global ones).
+7. **Category visibility (`is_hidden`) is NOT a column on `Category`.** It lives in a separate `UserCategoryPreference` table (`user_category_preferences`), keyed by `(user_id, category_id)`, because `Category` rows can be **global** (`user_id = null`, shared across all users) — putting `is_hidden` directly on `Category` would hide it for every user at once. This was caught and fixed before it shipped; don't reintroduce it. Same table also holds `color` (per-user custom color for a category, including global ones). It also holds `icon` (a key from the catalog in `frontend/src/utils/categoryIcon.ts`; `null` = the default by name for global categories, the initial otherwise). The backend only checks the key's shape, so adding icons is a frontend-only change. Never rename or remove a key without migrating stored values.
 
 8. **Visibility (`is_hidden`) vs. deletion (`is_active`) are different concerns, and only apply to different scopes:**
    - `is_active` on `Category`/`Transaction`/`Wallet`/etc. = real soft-delete, only possible on rows the user *owns* (not global categories).
@@ -161,7 +161,7 @@ src/
 │   ├── auth.tsx            # login (form-encoded!), refresh, logout, register, resend/confirm verification, recoverAccount
 │   ├── users.tsx           # profile update, password change, logout-all, account deactivation
 │   ├── admin.tsx           # is_admin-only: list/deactivate/reactivate users, request an account recovery link
-│   ├── categories.tsx       # CRUD + /preferences endpoint (hide/color)
+│   ├── categories.tsx       # CRUD + /preferences endpoint (hide/color/icon)
 │   ├── transactions.tsx     # CRUD, filtered by type/category/wallet/date; exportTransactions() downloads CSV/XLSX blobs from GET /transactions/export
 │   ├── recurring.tsx        # CRUD + pause/resume/execute/resolve-pending/execute-pending
 │   ├── wallets.tsx          # CRUD
@@ -195,7 +195,7 @@ src/
 │   ├── movements/          # summary, filters and the list grouped by day; used by Movements and WalletDetail
 │   ├── transactions/       # TransactionFormModal + transactionFilters.ts
 │   ├── charts/             # TimeBarChart, CategoryBars, ChartTooltip
-│   ├── categories/         # CategoryFormModal, CategoryMark (icon or initial + color dot; icons in utils/categoryIcon.ts)
+│   ├── categories/         # CategoryFormModal, CategoryMark (icon or initial on the category color), IconPicker, IconDialog (icon catalog in utils/categoryIcon.ts)
 │   ├── recurring/          # RecurringList, PendingConfirmationBanner, RecurringFormModal
 │   ├── wallets/            # WalletFormModal, WalletRuleFormModal, WalletRulesPanel, WalletSummary, describeRule.ts
 │   ├── goals/              # GoalItem, GoalFormModal, goalView.ts (state and caption, shared with the home card)

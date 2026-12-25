@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Eye, EyeOff, Pencil, Plus, Tag, Trash2 } from "lucide-react";
 import { CategoryFormModal } from "../components/categories/CategoryFormModal";
 import { CategoryMark } from "../components/categories/CategoryMark";
+import { IconDialog } from "../components/categories/IconDialog";
 import { ColorPickerButton } from "../components/common/ColorPickerButton";
 import { MovementsTabs } from "../components/layout/MovementsTabs";
 import { NotificationBell } from "../components/notifications/NotificationBell";
@@ -37,20 +38,24 @@ export default function Categories() {
   const [showHidden, setShowHidden] = useState(false);
   // null: cerrado. { category: null }: nueva.
   const [form, setForm] = useState<{ category: Category | null } | null>(null);
+  // Las de Finsy no se editan: su icono se elige en una ventana aparte.
+  const [iconFor, setIconFor] = useState<Category | null>(null);
   // Espera por categoría para no guardar en cada paso al arrastrar el selector.
   const colorTimers = useRef<Record<string, number>>({});
 
-  async function handleSubmit(name: string, type: CategoryType, color: string) {
+  async function handleSubmit(name: string, type: CategoryType, color: string, icon: string | null) {
     const store = useCategoriesStore.getState();
     const editing = form?.category;
     if (editing) {
       await store.update(editing.id, { name, type });
-      if (color !== categoryColor(editing.id, editing.color)) {
-        await store.setPreference(editing.id, { color });
-      }
+      const changes = {
+        ...(color !== categoryColor(editing.id, editing.color) && { color }),
+        ...(icon !== (editing.icon ?? null) && { icon }),
+      };
+      if (Object.keys(changes).length > 0) await store.setPreference(editing.id, changes);
     } else {
       const created = await store.create(name, type);
-      await store.setPreference(created.id, { color });
+      await store.setPreference(created.id, { color, ...(icon && { icon }) });
     }
     toast.success(editing ? "Categoría actualizada." : "Categoría creada.");
   }
@@ -106,7 +111,15 @@ export default function Categories() {
           <ul className="divide-y divide-line">
             {items.map((c) => (
               <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-                <CategoryMark category={c} />
+                <button
+                  type="button"
+                  aria-label={`Cambiar icono de ${c.name}`}
+                  title="Cambiar icono"
+                  onClick={() => (own ? setForm({ category: c }) : setIconFor(c))}
+                  className="shrink-0 rounded-chip hover:opacity-85"
+                >
+                  <CategoryMark category={c} />
+                </button>
                 <div className="min-w-0 flex-1 basis-32">
                   <p className="font-semibold">{c.name}</p>
                   <span className="text-sm text-muted">
@@ -188,6 +201,7 @@ export default function Categories() {
       )}
 
       {form && <CategoryFormModal category={form.category} onClose={() => setForm(null)} onSubmit={handleSubmit} />}
+      {iconFor && <IconDialog category={iconFor} onClose={() => setIconFor(null)} />}
     </div>
   );
 }

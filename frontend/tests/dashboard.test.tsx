@@ -206,10 +206,21 @@ describe("categorías", () => {
     expect(categoryIcon(category("a", "Mascotas"))).toBeNull();
   });
 
-  it("sin icono muestra la inicial y el punto de color", () => {
+  it("sin icono muestra la inicial sobre el color de la categoría", () => {
     const { container } = render(<CategoryMark category={{ ...category("a", "mascotas", "u"), color: "#123456" }} />);
     expect(container).toHaveTextContent("M");
-    expect(container.querySelector("[data-dot]")).toHaveStyle({ backgroundColor: "#123456" });
+    expect(container.firstChild).toHaveStyle({ backgroundColor: "#123456", color: "#ffffff" });
+  });
+
+  it("sobre un color claro escribe en negro", () => {
+    const { container } = render(<CategoryMark category={{ ...category("a", "mascotas", "u"), color: "#f59e0b" }} />);
+    expect(container.firstChild).toHaveStyle({ color: "#17191c" });
+  });
+
+  it("sin categoría deja la ficha neutra", () => {
+    const { container } = render(<CategoryMark />);
+    expect(container.firstChild).toHaveClass("bg-chip", "text-ink");
+    expect((container.firstChild as HTMLElement).style.backgroundColor).toBe("");
   });
 });
 

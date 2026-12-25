@@ -46,6 +46,7 @@ class CategoryRead(SQLModel):
     is_active: bool
     is_hidden: bool = False   # calculado, no es columna de esta tabla
     color: Optional[str] = None  # calculado, no es columna de esta tabl
+    icon: Optional[str] = None  # calculado, igual que color
     created_at: datetime
     updated_at: datetime
 

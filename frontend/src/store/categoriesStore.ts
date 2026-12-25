@@ -25,7 +25,7 @@ interface CategoriesState {
     payload: Partial<{ name: string; type: CategoryType; is_active: boolean }>
   ) => Promise<Category>;
   remove: (id: string) => Promise<void>;
-  setPreference: (id: string, payload: Partial<{ is_hidden: boolean; color: string }>) => Promise<void>;
+  setPreference: (id: string, payload: Partial<{ is_hidden: boolean; color: string; icon: string | null }>) => Promise<void>;
 }
 
 let bootstrapPromise: Promise<void> | null = null;

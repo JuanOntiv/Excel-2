@@ -22,7 +22,7 @@ export function TopCategories({ totals, categories, className = "" }: TopCategor
             const category = categories.find((c) => c.id === categoryId);
             return (
               <li key={categoryId} className="flex items-center gap-3.5">
-                <CategoryMark category={category} size={38} className="bg-hero text-white dark:bg-lime dark:text-on-accent" />
+                <CategoryMark category={category} size={38} />
                 <div className="min-w-0 flex-1">
                   <div className="mb-1.5 flex items-baseline justify-between gap-2.5">
                     <span className="min-w-0 font-semibold">{category?.name ?? "Sin categoría"}</span>

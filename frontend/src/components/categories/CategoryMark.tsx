@@ -1,32 +1,24 @@
 import { createElement } from "react";
-import { categoryColor } from "../../utils/categoryColor";
+import { categoryColor, inkOn } from "../../utils/categoryColor";
 import { categoryIcon } from "../../utils/categoryIcon";
 import type { Category } from "../../types";
 
 interface CategoryMarkProps {
-  category?: Category;
+  category?: Pick<Category, "id" | "name" | "user_id" | "color" | "icon">;
   size?: number;
-  /** Fondo de la ficha; por defecto, la ficha neutra. */
-  className?: string;
 }
 
 // Decorativo: el nombre de la categoría siempre va escrito al lado.
-export function CategoryMark({ category, size = 42, className = "bg-chip text-ink" }: CategoryMarkProps) {
+export function CategoryMark({ category, size = 42 }: CategoryMarkProps) {
   const icon = category ? categoryIcon(category) : null;
+  const color = category ? categoryColor(category.id, category.color) : null;
   return (
     <span
       aria-hidden="true"
-      className={`relative grid shrink-0 place-items-center rounded-chip font-bold ${className}`}
-      style={{ width: size, height: size }}
+      className={`grid shrink-0 place-items-center rounded-chip font-bold ${color ? "" : "bg-chip text-ink"}`}
+      style={{ width: size, height: size, ...(color && { backgroundColor: color, color: inkOn(color) }) }}
     >
-      {icon ? createElement(icon, { size: 20 }) : (category?.name.trim().charAt(0).toUpperCase() ?? "?")}
-      {category && (
-        <span
-          data-dot
-          className="absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full border-2 border-card"
-          style={{ backgroundColor: categoryColor(category.id, category.color) }}
-        />
-      )}
+      {icon ? createElement(icon, { size: 20 }) : (category?.name.trim().charAt(0).toUpperCase() || "?")}
     </span>
   );
 }

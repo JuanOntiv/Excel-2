@@ -77,6 +77,7 @@ export interface Category {
   is_active: boolean;
   is_hidden: boolean;
   color: string | null;
+  icon?: string | null;
   created_at: string;
   updated_at: string;
 }
