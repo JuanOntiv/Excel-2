@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useLayoutEffect } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import {
   Bell,
@@ -11,32 +12,34 @@ import {
   CheckCheck,
 } from "lucide-react";
 import { useNotifications } from "../../context/NotificationContextValue";
+import { useIsMobile } from "../../hooks/useIsMobile";
+import { Dialog } from "../ui/Dialog";
 import type { AppNotification, NotificationType } from "../../types";
 
-// Icono + color de acento por tipo de notificación (tokens semánticos).
+// Icono + color por tipo de notificación (tokens semánticos).
 const TYPE_META: Record<NotificationType, { icon: typeof Bell; color: string }> = {
-  RECURRING_EXECUTED: { icon: Repeat, color: "text-accent" },
-  RECURRING_FAILED: { icon: AlertTriangle, color: "text-negative" },
-  RECURRING_PENDING: { icon: Clock, color: "text-accent" },
-  TRANSACTION_CREATED: { icon: Bell, color: "text-accent" },
-  TRANSACTION_UPDATED: { icon: Bell, color: "text-accent" },
-  TRANSACTION_DELETED: { icon: Bell, color: "text-negative" },
-  SECURITY_PASSWORD_CHANGED: { icon: AlertTriangle, color: "text-accent" },
-  SECURITY_ADMIN_PASSWORD_RESET: { icon: AlertTriangle, color: "text-accent" },
-  SECURITY_ACCOUNT_DEACTIVATED: { icon: AlertTriangle, color: "text-negative" },
-  SECURITY_SESSIONS_CLOSED: { icon: AlertTriangle, color: "text-accent" },
-  SECURITY_ACCOUNT_REACTIVATED: { icon: Bell, color: "text-accent" },
-  GOAL_ACHIEVED: { icon: Trophy, color: "text-positive" },
-  GOAL_EXCEEDED: { icon: AlertTriangle, color: "text-negative" },
-  GOAL_FAILED: { icon: XCircle, color: "text-negative" },
+  RECURRING_EXECUTED: { icon: Repeat, color: "text-ink" },
+  RECURRING_FAILED: { icon: AlertTriangle, color: "text-danger" },
+  RECURRING_PENDING: { icon: Clock, color: "text-ink" },
+  TRANSACTION_CREATED: { icon: Bell, color: "text-ink" },
+  TRANSACTION_UPDATED: { icon: Bell, color: "text-ink" },
+  TRANSACTION_DELETED: { icon: Bell, color: "text-danger" },
+  SECURITY_PASSWORD_CHANGED: { icon: AlertTriangle, color: "text-ink" },
+  SECURITY_ADMIN_PASSWORD_RESET: { icon: AlertTriangle, color: "text-ink" },
+  SECURITY_ACCOUNT_DEACTIVATED: { icon: AlertTriangle, color: "text-danger" },
+  SECURITY_SESSIONS_CLOSED: { icon: AlertTriangle, color: "text-ink" },
+  SECURITY_ACCOUNT_REACTIVATED: { icon: Bell, color: "text-ink" },
+  GOAL_ACHIEVED: { icon: Trophy, color: "text-income" },
+  GOAL_EXCEEDED: { icon: AlertTriangle, color: "text-danger" },
+  GOAL_FAILED: { icon: XCircle, color: "text-danger" },
 };
 
 // entity_type del backend → ruta del frontend.
 const ENTITY_ROUTE: Record<string, string> = {
   recurring_transaction: "/recurring",
   goal: "/goals",
-  transaction_income: "/income",
-  transaction_expense: "/expenses",
+  transaction_income: "/movements?type=income",
+  transaction_expense: "/movements?type=expense",
   user: "/settings",
 };
 
@@ -64,23 +67,29 @@ export function NotificationBell({ align = "right" }: { align?: "right" | "left"
   const [shift, setShift] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
 
+  // En móvil es un Dialog (fuera de `ref`), que ya maneja Escape y su botón de cerrar.
   useEffect(() => {
-    if (!open) return;
+    if (!open || isMobile) return;
     function handleClickOutside(e: MouseEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [open]);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open, isMobile]);
 
-  // El panel se ancla al botón (`right-0`), pero en móvil la campana no es el
-  // último icono del header: tiene tema/historial/ajustes a su derecha. Anclado
-  // así, sus 320px de ancho se salían por el borde izquierdo mientras sobraba
-  // hueco a la derecha. Medimos el botón y desplazamos el panel lo justo para
-  // que quepa, en vez de fijar un offset por breakpoint.
+  // El panel se ancla al botón, y según dónde esté la campana sus 320px podrían
+  // salirse de la pantalla. Medimos el botón y lo desplazamos lo justo.
   useLayoutEffect(() => {
-    if (!open) return;
+    if (!open || isMobile) return;
     function reposition() {
       const anchor = ref.current?.getBoundingClientRect();
       if (!anchor) return;
@@ -97,7 +106,7 @@ export function NotificationBell({ align = "right" }: { align?: "right" | "left"
     reposition();
     window.addEventListener("resize", reposition);
     return () => window.removeEventListener("resize", reposition);
-  }, [open, align]);
+  }, [open, align, isMobile]);
 
   function handleClick(n: AppNotification) {
     if (!n.is_read) markRead(n.id);
@@ -108,83 +117,103 @@ export function NotificationBell({ align = "right" }: { align?: "right" | "left"
     }
   }
 
+  const content = (
+    <>
+      {unreadCount > 0 && (
+        <button
+          type="button"
+          onClick={() => markAllRead()}
+          className="flex min-h-11 items-center gap-2 px-4 text-sm font-semibold text-ink hover:underline"
+        >
+          <CheckCheck size={16} aria-hidden="true" /> Marcar todas como leídas
+        </button>
+      )}
+
+      {notifications.length === 0 ? (
+        <p className="px-4 py-8 text-center text-sm text-muted">No tienes avisos.</p>
+      ) : (
+        <ul className={isMobile ? "" : "max-h-96 overflow-y-auto"}>
+          {notifications.map((n) => {
+            const meta = TYPE_META[n.type];
+            const Icon = meta?.icon ?? Bell;
+            return (
+              <li key={n.id} className="flex items-start gap-1 border-t border-line">
+                <button
+                  type="button"
+                  onClick={() => handleClick(n)}
+                  className="flex min-w-0 flex-1 items-start gap-3 px-4 py-3 text-left hover:bg-chip"
+                >
+                  <Icon size={17} aria-hidden="true" className={`mt-0.5 shrink-0 ${meta?.color ?? "text-ink"}`} />
+                  <span className="min-w-0 flex-1 wrap-anywhere">
+                    <span className="flex items-center gap-2">
+                      <span className={`text-sm ${n.is_read ? "text-muted" : "font-bold text-ink"}`}>{n.title}</span>
+                      {!n.is_read && (
+                        <>
+                          <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-gold" />
+                          <span className="sr-only">Sin leer</span>
+                        </>
+                      )}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-muted">{n.message}</span>
+                    <span className="mt-1 block text-[11px] text-muted">{relativeTime(n.created_at)}</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => remove(n.id)}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-muted hover:text-danger"
+                  aria-label={`Descartar aviso: ${n.title}`}
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
+  );
+
   return (
     <div className="relative" ref={ref}>
       <button
+        type="button"
         onClick={() => setOpen((o) => !o)}
-        className="relative flex items-center justify-center w-9 h-9 rounded-md text-ink-muted-light dark:text-ink-muted-dark hover:text-ink-light dark:hover:text-ink-dark hover:bg-surface-light dark:hover:bg-surface-dark"
-        aria-label="Notificaciones"
+        className="relative flex h-11 w-11 items-center justify-center rounded-control text-muted hover:bg-chip hover:text-ink"
+        aria-label={unreadCount > 0 ? `Avisos, ${unreadCount} sin leer` : "Avisos"}
+        aria-expanded={open}
       >
-        <Bell size={18} />
+        <Bell size={20} aria-hidden="true" />
         {unreadCount > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-negative text-white text-[10px] font-semibold flex items-center justify-center">
+          <span
+            aria-hidden="true"
+            className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold text-on-accent"
+          >
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
       </button>
 
-      {open && (
-        <div
-          style={shift ? { transform: `translateX(${shift}px)` } : undefined}
-          className={`absolute z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-line-light dark:border-line-dark bg-surface-elevated-light dark:bg-surface-elevated-dark shadow-xl overflow-hidden ${
-            align === "right" ? "right-0" : "left-0"
-          }`}
-        >
-          <div className="flex items-center justify-between px-4 py-3 border-b border-line-light dark:border-line-dark">
-            <span className="text-sm font-semibold text-ink-light dark:text-ink-dark">Notificaciones</span>
-            {unreadCount > 0 && (
-              <button
-                onClick={() => markAllRead()}
-                className="flex items-center gap-1 text-xs text-accent hover:opacity-80"
-              >
-                <CheckCheck size={14} /> Marcar todas
-              </button>
-            )}
+      {open &&
+        (isMobile ? (
+          // Portal: dentro del encabezado fijo, la barra inferior taparía la ventana.
+          createPortal(
+            <Dialog title="Avisos" onClose={() => setOpen(false)}>
+              <div className="-mx-4">{content}</div>
+            </Dialog>,
+            document.body
+          )
+        ) : (
+          <div
+            style={shift ? { transform: `translateX(${shift}px)` } : undefined}
+            className={`absolute z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-control border border-line bg-card text-ink shadow-xl ${
+              align === "right" ? "right-0" : "left-0"
+            }`}
+          >
+            <h2 className="px-4 py-3 text-base font-bold">Avisos</h2>
+            {content}
           </div>
-
-          <div className="max-h-96 overflow-y-auto">
-            {notifications.length === 0 ? (
-              <p className="px-4 py-8 text-center text-sm text-ink-muted-light dark:text-ink-muted-dark">
-                No tienes notificaciones.
-              </p>
-            ) : (
-              notifications.map((n) => {
-                const meta = TYPE_META[n.type];
-                const Icon = meta?.icon ?? Bell;
-                return (
-                  <div
-                    key={n.id}
-                    className={`flex items-start gap-3 px-4 py-3 border-b border-line-light dark:border-line-dark last:border-0 cursor-pointer hover:bg-surface-light dark:hover:bg-surface-dark ${
-                      n.is_read ? "opacity-60" : ""
-                    }`}
-                    onClick={() => handleClick(n)}
-                  >
-                    <Icon size={17} className={`mt-0.5 shrink-0 ${meta?.color ?? "text-accent"}`} />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <p className="text-sm font-medium text-ink-light dark:text-ink-dark truncate">{n.title}</p>
-                        {!n.is_read && <span className="w-2 h-2 rounded-full bg-accent shrink-0" />}
-                      </div>
-                      <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark mt-0.5 break-words">{n.message}</p>
-                      <p className="text-[11px] text-ink-muted-light dark:text-ink-muted-dark mt-1">{relativeTime(n.created_at)}</p>
-                    </div>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        remove(n.id);
-                      }}
-                      className="shrink-0 text-ink-muted-light dark:text-ink-muted-dark hover:text-negative"
-                      aria-label="Descartar"
-                    >
-                      <X size={15} />
-                    </button>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-      )}
+        ))}
     </div>
   );
 }

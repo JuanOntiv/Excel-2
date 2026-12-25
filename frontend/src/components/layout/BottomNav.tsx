@@ -1,56 +1,48 @@
-import { NavLink } from "react-router-dom";
-import {
-  ArrowDownCircle,
-  ArrowUpCircle,
-  Repeat,
-  Wallet,
-  Target,
-  Tag,
-  ShieldCheck,
-} from "lucide-react";
-import { useAuth } from "../../context/AuthContextValue";
-import { Logo } from "../brand/Logo";
-
-const navItems = [
-  { to: "/dashboard", icon: Logo, label: "Resumen" },
-  { to: "/income", icon: ArrowUpCircle, label: "Ingresos" },
-  { to: "/expenses", icon: ArrowDownCircle, label: "Egresos" },
-  { to: "/recurring", icon: Repeat, label: "Recurr." },
-  { to: "/categories", icon: Tag, label: "Categorías" },
-  { to: "/wallets", icon: Wallet, label: "Carteras" },
-  { to: "/goals", icon: Target, label: "Metas" },
-];
-
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Plus } from "lucide-react";
+import { MOBILE_NAV_ITEMS, MOVEMENTS_PATHS } from "./navItems";
+import type { NavItem } from "./navItems";
 
 export function BottomNav() {
-  const { user } = useAuth();
-  const items = user?.is_admin
-    ? [...navItems, { to: "/admin", icon: ShieldCheck, label: "Admin" }]
-    : navItems;
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+
+  function renderItem({ to, label, icon: Icon }: NavItem) {
+    const active =
+      to === "/movements" ? MOVEMENTS_PATHS.includes(pathname) : pathname === to || pathname.startsWith(`${to}/`);
+    return (
+      <Link
+        key={to}
+        to={to}
+        aria-current={active ? "page" : undefined}
+        className={`flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-chip text-[11px] ${
+          active ? "font-extrabold text-ink" : "font-medium text-muted"
+        }`}
+      >
+        <span className={`flex h-7 w-12 items-center justify-center rounded-full ${active ? "bg-chip" : ""}`}>
+          <Icon size={20} aria-hidden="true" />
+        </span>
+        <span className="max-w-full truncate">{label}</span>
+      </Link>
+    );
+  }
 
   return (
-    // Cada item lleva `flex-[1_0_4.25rem]`: crece para repartirse el ancho cuando
-    // sobra espacio (como el justify-around de antes), pero NO se encoge cuando
-    // no cabe — con 7-8 secciones en una pantalla de 375px encogerlos partía las
-    // etiquetas. Al no encogerse, el contenedor desborda y se desliza en
-    // horizontal, que es preferible a texto cortado.
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 min-h-16 pb-[env(safe-area-inset-bottom)] bg-surface-elevated-light dark:bg-surface-elevated-dark border-t border-line-light dark:border-line-dark flex items-stretch z-50 overflow-x-auto">
-      {items.map(({ to, icon: Icon, label }) => (
-        <NavLink
-          key={to}
-          to={to}
-          className={({ isActive }) =>
-            `flex-[1_0_4.25rem] flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-medium leading-none whitespace-nowrap ${
-              isActive
-                ? "text-accent"
-                : "text-ink-muted-light dark:text-ink-muted-dark"
-            }`
-          }
-        >
-          <Icon size={20} className="shrink-0" />
-          <span>{label}</span>
-        </NavLink>
-      ))}
+    <nav
+      aria-label="Principal"
+      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 items-center bg-card px-1 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgb(0_0_0/0.08)] md:hidden"
+    >
+      {MOBILE_NAV_ITEMS.slice(0, 2).map(renderItem)}
+      {/* Hasta que exista el formulario global (tarea 6), lleva a Movimientos. */}
+      <button
+        type="button"
+        onClick={() => navigate("/movements")}
+        aria-label="Nuevo movimiento"
+        className="flex h-12 w-12 items-center justify-center justify-self-center rounded-full bg-hero text-white dark:bg-lime dark:text-on-accent"
+      >
+        <Plus size={24} aria-hidden="true" />
+      </button>
+      {MOBILE_NAV_ITEMS.slice(2).map(renderItem)}
     </nav>
   );
 }

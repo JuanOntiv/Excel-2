@@ -1,6 +1,6 @@
 // import './App.css'
 import { useEffect } from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { ToastProvider } from "./context/ToastContext";
@@ -16,8 +16,7 @@ import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
-import Income from "./pages/Income";
-import Expenses from "./pages/Expenses";
+import Movements from "./pages/Movements";
 import Recurring from "./pages/Recurring";
 import Categories from "./pages/Categories";
 import Wallets from "./pages/Wallets";
@@ -105,25 +104,17 @@ function App() {
               }
             />
             <Route
-              path="/income"
+              path="/movements"
               element={
                 <ProtectedRoute>
                   <AppShell>
-                    <Income />
+                    <Movements />
                   </AppShell>
                 </ProtectedRoute>
               }
             />
-            <Route
-              path="/expenses"
-              element={
-                <ProtectedRoute>
-                  <AppShell>
-                    <Expenses />
-                  </AppShell>
-                </ProtectedRoute>
-              }
-            />
+            <Route path="/income" element={<Navigate to="/movements?type=income" replace />} />
+            <Route path="/expenses" element={<Navigate to="/movements?type=expense" replace />} />
             <Route
               path="/recurring"
               element={
