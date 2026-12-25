@@ -1,4 +1,4 @@
-import { Car, Coffee, Gift, HeartPulse, ShoppingCart } from "lucide-react";
+import { Car, Clapperboard, HeartPulse, House, Utensils } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { APP_NAME } from "../brand";
@@ -12,9 +12,9 @@ const TODAY = 23;
 const RECENT_FROM = 17;
 
 const CHIPS: [LucideIcon, string][] = [
-  [ShoppingCart, "Supermercado"],
-  [Gift, "Regalos"],
-  [Coffee, "Comida fuera"],
+  [Utensils, "Comida"],
+  [House, "Vivienda"],
+  [Clapperboard, "Entretenimiento"],
   [HeartPulse, "Salud"],
   [Car, "Transporte"],
 ];

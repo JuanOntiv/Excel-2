@@ -144,7 +144,7 @@ export function ColorPicker({ value, onChange }: Props) {
           spellCheck={false}
           maxLength={7}
           aria-label="Color en hexadecimal"
-          className={`${fieldClass} flex-1 min-w-0 text-sm font-mono`}
+          className={`${fieldClass} flex-1 min-w-0 text-sm`}
         />
       </div>
 

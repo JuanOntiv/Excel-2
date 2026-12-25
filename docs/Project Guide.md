@@ -57,13 +57,15 @@ So instead, hiding is tracked in a separate table, `UserCategoryPreference`, whi
 
 - **`components/`** — organized by feature area, not by component "type". So all the pieces related to displaying and editing transactions live in `components/transactions/`, all the pieces for wallets live in `components/wallets/`, etc. If you're working on a feature, everything for it should be in one folder.
 
-  A notable pattern here: **`TransactionsView`** is one component used for both the Income and Expenses pages — it's told which type it's displaying and behaves accordingly, instead of having two nearly-identical copies of the same page. If you're adding a feature to how income/expenses are displayed, you almost certainly want to edit `TransactionsView.tsx` and its subcomponents, not `pages/Income.tsx` or `pages/Expenses.tsx` directly (those files are intentionally tiny).
+  A notable pattern here: money in and money out share **one screen**, `pages/Movements.tsx` («Movimientos»), filtered by `?type=income|expense`, instead of two nearly-identical pages. Its pieces live in `components/movements/` (also used by the wallet detail). The small building blocks every screen reuses (cards, buttons, form fields, dialogs) are in `components/ui/`.
 
-  Recurring transactions and Wallets are **not** built with `TransactionsView` — they have their own components, because they represent fundamentally different kinds of things (a recurring transaction is a *rule* that generates future transactions, not a transaction itself; a wallet is a grouping mechanism, not something with its own income/expense history).
+  Recurring transactions and Wallets have their own components, because they represent fundamentally different kinds of things (a recurring transaction is a *rule* that generates future transactions, not a transaction itself; a wallet is a grouping mechanism).
 
-- **`pages/`** — one file per route, generally thin. Most of the actual UI logic lives in `components/`; a page mostly just wires components + data together.
+- **`pages/`** — one file per route. A page wires components and data together.
 
-- **`hooks/`** — reusable pieces of stateful logic that don't belong to any one component. Currently just the hook that fetches and filters transactions by type.
+- **`hooks/`** and **`store/`** — the data already loaded from the backend is kept in memory in `store/`, and hooks read it. The calculations behind the home screen, including «Puedes gastar» (what you have minus what is still due this month), are plain functions in `store/monthSelectors.ts`.
+
+- **`index.css`** — the colors (black and lime, with wine and gold), radii and fonts, for light and dark theme.
 
 - **`types/index.ts`** — every TypeScript type used across the app lives in this single file. If you're not sure what fields an entity has on the frontend, this is the fastest place to check (and it should always match what the backend's `*Read` schema actually returns).
 

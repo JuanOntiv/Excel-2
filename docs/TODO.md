@@ -16,7 +16,7 @@ Leer `CLAUDE.md`, `AGENTS.md` y esta sección, consultar `git status --short` y 
 4. **Desplegar temporalmente en AWS** siguiendo [`docs/AWS.md`](AWS.md) (EC2 con Caddy y RDS, en dos subdominios propios), primero a mano y con alerta de presupuesto. Probar de extremo a extremo, documentar y destruir los recursos.
 5. **Desplegar en Neon, Render y Vercel**: variables, Resend, CAPTCHA, cron de `run_scheduled_finances` y purga de logs. Comprobar todo antes de borrar el despliegue viejo.
 6. **Terraform, solo si compensa.** `ci/terraform/` es un ejemplo básico; decidir también sobre `ci/Jenkinsfile.trash/`, `backend/app/db/dba.py.bak` y `docs/Jenkins.md`.
-7. **Pasada de diseño y README.** Recorrer las pantallas en claro y oscuro, a 375 y 1366 px; después completar el README con capturas, arquitectura, pruebas y licencia.
+7. **Pasada de diseño y README.** **Diseño: hecho el 25 de diciembre** en la rama `feat/rediseno`, sin fusionar ni publicar. Toda la app usa el diseño aprobado (spec y plan en `docs/superpowers/`) y el inicio responde «¿cuánto puedo gastar?». Se recorrió en Chromium con PostgreSQL y buzón desechables: claro y oscuro a 375, 768 y 1366 px, cuenta vacía y más de 1200 movimientos, sin desborde horizontal ni errores en consola. Falta probar en un teléfono real y en Firefox o Safari, y revisar los pendientes de «Frontend». **Sigue pendiente el README**: capturas, arquitectura, pruebas y licencia.
 
 **Para repetir la validación.** Usar siempre PostgreSQL desechable en otro puerto: la suite trunca tablas. Backend: `DATABASE_URL=... pytest ci`. Frontend: `npm test`, `npm run lint` y `npm run build`. Los recorridos de navegador se hicieron con scripts temporales de Playwright que no están en el repositorio; convertirlos en pruebas permanentes queda como mejora opcional.
 
@@ -138,8 +138,12 @@ Validación del 6 de diciembre de 2026: pasaron 15 pruebas enfocadas de migraci�
 
 ## Frontend
 
-- [ ] Dar una pasada general de diseño y consistencia visual.
-- [ ] Revisar la aplicación del branding existente en landing, barra lateral y favicon; ya hay un componente de logo y un favicon, así que verificar antes de plantear uno nuevo.
+- [x] Dar una pasada general de diseño y consistencia visual (rediseño del 25 de diciembre).
+- [x] Revisar la aplicación del branding en landing, barra lateral y favicon (logo SVG en `Logo.tsx` y `favicon.svg`).
+- [ ] `utils/numberInput.ts` lee la coma como decimal: «1,500» se guarda como 1.5 en movimientos, recurrentes y metas. Anterior al rediseño.
+- [ ] En móvil, la gráfica por día abre en hoy y el eje de montos queda fuera de la vista al desplazarse; evaluar un eje fijo.
+- [ ] Unificar centavos: algunas listas muestran «$599.00» y otras «$599».
+- [ ] La descripción de la cartera General dice «Wallet» y la exportación usa «Ingreso»/«Egreso»; ambos textos vienen del backend.
 - [x] Corregir el desbordamiento de los botones «Nuevo ingreso»/«Nuevo egreso» en pantallas estrechas (~375 px) en `TransactionsView.tsx`. En Chromium se verificaron ambos controles, el menú de exportación y la apertura y cierre de los formularios a 375 y 1440 px con respuestas de API simuladas. Pasaron build y lint en una copia temporal; el build mantiene el aviso de bundle mayor a 500 kB.
 
 ## Pruebas y CI

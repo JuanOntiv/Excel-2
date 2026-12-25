@@ -24,7 +24,7 @@ A full-stack personal finance manager. Success criteria: a deployed, production-
 
 5. **User profile endpoint is `GET /users/me`, not `/auth/me`.** Registration is `POST /users/register`, not `/auth/register`, and it only takes `{mail}`: the account is created later by `POST /users/verify-email` (see gotcha #21).
 
-6. **The wallet "default" concept is resolved — it's a real row, not purely implicit.** `create_default_wallet()` (`app/services/wallets.py`) runs once when the emailed registration link is confirmed (`services/email_verification.py`) and materializes an actual `Wallet` row (name "General", `is_default=True`). `GET /wallets` returns it alongside custom wallets; `Wallets.tsx` renders it with a star icon, no delete button, and no rules panel (rules don't apply to it — it's not rule-assignable, it's just "everything"). Its balance is still computed on the fly from transactions, never cached on the row. Only one `is_default=True` row should ever exist per user — don't add a second path that creates one.
+6. **The wallet "default" concept is resolved — it's a real row, not purely implicit.** `create_default_wallet()` (`app/services/wallets.py`) runs once when the emailed registration link is confirmed (`services/email_verification.py`) and materializes an actual `Wallet` row (name "General", `is_default=True`). `GET /wallets` returns it alongside custom wallets; `Wallets.tsx` renders it first, as the large dark card, with no delete button, and no rules panel (rules don't apply to it — it's not rule-assignable, it's just "everything"). Its balance is still computed on the fly from transactions, never cached on the row. Only one `is_default=True` row should ever exist per user — don't add a second path that creates one.
 
 7. **Category visibility (`is_hidden`) is NOT a column on `Category`.** It lives in a separate `UserCategoryPreference` table (`user_category_preferences`), keyed by `(user_id, category_id)`, because `Category` rows can be **global** (`user_id = null`, shared across all users) — putting `is_hidden` directly on `Category` would hide it for every user at once. This was caught and fixed before it shipped; don't reintroduce it. Same table also holds `color` (per-user custom color for a category, including global ones).
 
@@ -32,7 +32,7 @@ A full-stack personal finance manager. Success criteria: a deployed, production-
    - `is_active` on `Category`/`Transaction`/`Wallet`/etc. = real soft-delete, only possible on rows the user *owns* (not global categories).
    - `is_hidden` (via `UserCategoryPreference`) = per-user visibility toggle, possible on **any** visible category including global ones, because it doesn't touch the category itself.
 
-9. **Recurring transactions have their own domain vocabulary**, distinct from regular transactions — don't reuse `TransactionsView` patterns for them:
+9. **Recurring transactions have their own domain vocabulary**, distinct from regular transactions — don't reuse `pages/Movements.tsx` patterns for them:
    - `status`: active / paused / cancelled (cancel = soft business state, distinct from `is_active` hard soft-delete)
    - `auto_execute`: if true, `POST /recurring-transactions/execute-pending` (called automatically on login, see `AuthContext.login`) creates the actual `Transaction` once `next_execution` is due. If false, it sits in "pending confirmation" (`GET /recurring-transactions/pending-confirmation/list`) until the user confirms **or skips that specific date** via `POST /{id}/resolve-pending` (`{due_date, skip}`). A `due_date` that no longer matches `next_execution` returns 409, so a stale tab can't resolve the wrong date. `POST /{id}/execute` remains the separate "execute now" action.
    - Editing type/frequency/start_date on an existing recurring transaction is currently **disabled** in the frontend form — changing those mid-flight raises unresolved questions about how `next_execution` should be recalculated. If asked to enable this, get an explicit decision on that recalculation behavior first.
@@ -49,8 +49,9 @@ A full-stack personal finance manager. Success criteria: a deployed, production-
     - Five stores: `transactionsStore`, `categoriesStore`, `walletsStore`, `goalsStore`, `recurringStore` (the last added 2026-08-03). Each exposes `bootstrap()` (idempotent — safe to call on every mount), `refresh()`, `reset()`, and CRUD methods that mutate the in-memory copy instead of refetching.
     - `AppShell` calls all five `bootstrap()`s on mount; `AuthContext.logout` calls all five `reset()`s. **Adding a sixth store means touching both places** — miss the reset and the next user in the same browser session sees the previous user's data.
     - **In memory only.** No `localStorage`/`sessionStorage`/HTTP cache — a page reload refetches everything. This was a deliberate call by Juan (simplicity over persistence); don't add persistence without asking.
-    - `transactionsStore` loads in batches of 500 and exposes `status: "partial"` while later batches are still arriving. **Anything that computes a total must wait for `"ready"`**, not `"partial"` — a total over a partial set looks exactly like a correct total. `Dashboard` gates on this; copy that pattern.
-    - Read via the hooks (`useCategories`, `useWallets`, `useTransactionsByType`, `useAllTransactionsByType`, `useWalletTransactions`) and the pure selectors in `store/selectors.ts`, not by subscribing to raw store state in every component.
+    - `transactionsStore` loads in batches of 500 and exposes `status: "partial"` while later batches are still arriving. **Anything that computes a total must wait for `"ready"`**, not `"partial"` — a total over a partial set looks exactly like a correct total. `useMovements` and `useMonthOverview` gate on this; copy that pattern.
+    - **«Puedes gastar» needs two stores.** It is the balance up to today minus the expenses still due before the month ends (every pending date of each active recurrence, overdue ones included, plus movements dated in the future). `store/monthSelectors.ts` computes it with pure functions and `useMonthOverview` returns `data` only when `transactionsStore` **and** `recurringStore` are both `"ready"`; anything that shows it, or `payments`, must go through that hook. `advanceDate` there replicates `_advance_date` from the backend: change both together.
+    - Read via the hooks (`useCategories`, `useWallets`, `useMovements`, `useMonthOverview`) and the pure selectors in `store/`, not by subscribing to raw store state in every component.
 
 14. **The in-memory cache goes stale on server-side cascades, and it fails silently. Three known cascades — look for more before adding a mutation.**
     - **Wallet rules → transaction assignments.** Creating/editing a rule runs `recalculate_assignments_for_rule`, which rewrites `transaction_wallets` for **every** transaction the user owns; deleting runs `remove_assignments_for_rule`. None of that touches the transaction rows themselves, so nothing signals the frontend. `WalletRulesPanel` therefore calls `useTransactionsStore.getState().refresh()` after every rule mutation. This was a real shipped bug: WalletDetail showed the wrong movements until a page reload.
@@ -64,12 +65,11 @@ A full-stack personal finance manager. Success criteria: a deployed, production-
 
 16. **`TransactionRead` has two wallet fields and they mean different things.** `wallet_id` = the **manual** assignment only (pre-fills the edit form). `wallet_ids` = **every** associated wallet, manual + rule-derived — this is what `GET /transactions?wallet_id=` actually matches on server-side, so it's the one client-side wallet filtering must use (`byWallet` in `store/selectors.ts`). Filtering the cache by `wallet_id` would silently drop every rule-assigned transaction.
 
-17. **Branding lives in two files and neither is where you'd guess. Added 2026-08-02.** The app name used to be a `const APP_NAME` copy-pasted into Sidebar, Landing, Login and Register, plus a hardcoded `<title>` in `index.html` — five places to edit for a rename.
-    - **`src/brand.ts` holds `APP_NAME` and nothing else, and must stay free of imports.** It is loaded by `vite.config.ts`, which runs in Node outside the app bundle: a single `import` of React, a `.png`, or anything browser-specific breaks the Vite config, not just a component. This is why `LOGO_SRC` is *not* here — it depends on a Vite asset import.
+17. **Branding: the name lives in `src/brand.ts`, the logo is an inline SVG drawn twice. Added 2026-08-02, redesigned 2026-12-25.** The app name used to be a `const APP_NAME` copy-pasted into Sidebar, Landing, Login and Register, plus a hardcoded `<title>` in `index.html` — five places to edit for a rename.
+    - **`src/brand.ts` holds `APP_NAME` and nothing else, and must stay free of imports.** It is loaded by `vite.config.ts`, which runs in Node outside the app bundle: a single `import` of React, a `.png`, or anything browser-specific breaks the Vite config, not just a component.
     - **The `<title>` is injected at build time**, not set from React. `index.html` contains the literal `%APP_NAME%` and `brandHtmlPlugin` in `vite.config.ts` substitutes it via `transformIndexHtml` (which runs in dev *and* build). Chosen over `document.title` so the name is in the served HTML — no flash of a stale title, and crawlers/link previews that never execute the bundle still see it. Don't "simplify" this into a `useEffect`.
-    - **`src/components/brand/Logo.tsx` exposes `<Logo>` (image) and `<Wordmark>` (name).** The logo is `import`ed from `./logo.png` — a module import, not the string `"/logo.png"`. Anything under `src/` is invisible to a direct URL; only `public/` is served that way. That exact mistake is why the logo silently rendered its fallback icon on first attempt.
-    - `<Logo>` falls back to a lucide `PiggyBank` on `onError`. With a static import a missing file fails the *build*, so that path now only covers a corrupt file or a fetch failure.
-    - The brand font is `--font-brand` (Fraunces, via the Google Fonts `<link>` in `index.html`), applied **only** by `<Wordmark>` — it is not `--font-display`, which is Bricolage Grotesque for `h1`–`h3` app-wide.
+    - **`src/components/brand/Logo.tsx` exposes `<Logo>` (three rising bars, inline SVG) and `<Wordmark>` (the name in lowercase).** There is no image file. `public/favicon.svg` repeats the same drawing by hand, so a change to one must be copied to the other.
+    - **One font family for everything: Plus Jakarta Sans**, via the Google Fonts `<link>` in `index.html`. `--font-display` and `--font-brand` remain as aliases of `--font-sans`.
 
 18. **Rate limiting: hay DOS sistemas y no se mezclan.** `app/utils/rate_limit.py` (`RateLimiter`) modela **backoff por fallos consecutivos** y solo lo usa el login. `app/utils/quota.py` (`QuotaLimiter`) cuenta **peticiones en una ventana deslizante** y es lo que usan las cuotas de escritura. Fusionarlos rompería `register_failure`/`reset` y sus tests.
     - Las cuotas se declaran como **dependencia de FastAPI a nivel de router** (`app/core/rate_limits.py`), no como middleware: un middleware no sabe qué ruta se va a ejecutar ni tiene acceso a `current_user`.
@@ -94,7 +94,7 @@ A full-stack personal finance manager. Success criteria: a deployed, production-
 
 22. **Notificaciones de movimientos y fallos.** Crear, editar o eliminar un movimiento genera un aviso mediante `notify_transaction`, en la **misma transacción de BD** que la escritura; por eso `assign_wallets_for_transaction` se llama ahí con `commit=False`. Las ediciones sin cambios no avisan. Los fallos automáticos avisan una vez por recurrencia y fecha: la deduplicación vive en `RecurringFailureNotice`, no en la notificación, para que descartarla no la haga reaparecer. Un `NotificationType` nuevo exige migración del ENUM, el tipo en `types/index.ts` y su entrada en `TYPE_META` (`NotificationBell.tsx`).
 
-23. **Los hooks de contexto se importan de `context/*ContextValue.ts`** (`useAuth`, `useTheme`, `useToast`, `useConfirm`, `useNotifications`); los `*Context.tsx` solo exportan el provider y tipos. Igual con `transactionFilters.ts` frente a `TransactionFilters.tsx`. Es lo que exige `react-refresh`, y el lint bloquea el CI.
+23. **Los hooks de contexto se importan de `context/*ContextValue.ts`** (`useAuth`, `useTheme`, `useToast`, `useConfirm`, `useNotifications`); los `*Context.tsx` solo exportan el provider y tipos. Igual con `components/transactions/transactionFilters.ts` (la lógica) frente a `components/movements/MovementFilters.tsx`. Es lo que exige `react-refresh`, y el lint bloquea el CI.
 
 ## Known backend bugs found & fixed during frontend integration
 
@@ -142,16 +142,13 @@ Deliberately kept as valid API surface, not dead code to delete — but don't as
 
 ## Color system
 
-Defined via Tailwind v4 `@theme` block in `src/index.css`, using semantic token names rather than raw Tailwind palette colors (deliberately avoiding pure white/black and cold grays per Juan's preference):
-- `surface-light` / `surface-dark` — page background
-- `surface-elevated-light` / `surface-elevated-dark` — cards, sidebar, modals
-- `ink-light` / `ink-dark` — primary text
-- `ink-muted-light` / `ink-muted-dark` — secondary text
-- `line-light` / `line-dark` — borders
-- `accent` / `accent-soft` / `accent-dark` — primary brand color (teal-based, not the generic terracotta/blue defaults)
-- `positive` / `negative` — semantic states (income/expense, success/error)
+Black and lime with wine and gold (redesign spec: `docs/superpowers/specs/2026-12-25-rediseno-finsy-design.md`). No pink, no flowers, no pastel cards. The values are CSS variables in `:root` and `.dark` in `src/index.css`, exposed to Tailwind with `@theme inline`, so `bg-card` needs no `dark:` variant:
+- `canvas` (page), `card` (cards, sidebar, dialogs), `ink` (text), `muted` (secondary text), `line` (borders), `field` (input borders), `chip` and `track`
+- `hero` (dark highlight surface), `lime`, `wine`, `gold` — colored surfaces, used through `<Card tone>`; `on-accent` is the black text on lime and gold
+- `income`, `danger` — semantic states; `chart`, `series-in`, `series-out`, `bar` — graphs
+- Radii: `rounded-card` (28 px, 26 on phones), `rounded-control` (16), `rounded-chip` (12)
 
-When adding new UI, use these tokens (`bg-surface-elevated-light dark:bg-surface-elevated-dark`, etc.), not raw `gray-*`/`white`/`black`. Older components (built before this palette existed — Login, Register, initial Sidebar/AppShell version) may still have unmigrated raw Tailwind gray classes; check before assuming consistency.
+Rules that are easy to break: lime and gold are never text on white; wine is neither an error color nor a graph color on dark; on a lime card the colors are the same in both themes. The focus ring changes on colored surfaces (`@layer base` in `index.css`). Use these tokens, not raw `gray-*`/`white`/`black`, and the pieces in `components/ui/`.
 
 ## Frontend architecture map — where to look for what
 
@@ -176,34 +173,35 @@ src/
 │   ├── walletsStore.ts       # plain list; WalletDetail resolves a single wallet out of it instead of GET /wallets/{id}
 │   ├── goalsStore.ts         # goals WITH server-computed progress; revalidate() = silent refetch for cross-store invalidation
 │   ├── recurringStore.ts     # recurrencias; carga en lotes de 500 (sin estado "partial"), executeNow()/resolvePending() invalidan transacciones+metas
-│   └── selectors.ts          # pure filters over the arrays: byType, byWallet (uses wallet_ids!), byPeriod, summarize,
-│                               pendingConfirmation (recurrentes que esperan confirmación — reemplaza un endpoint)
+│   ├── selectors.ts          # pure filters over the arrays: byType, byWallet (uses wallet_ids!), byPeriod, summarize,
+│   │                           pendingConfirmation (recurrentes que esperan confirmación — reemplaza un endpoint)
+│   └── monthSelectors.ts     # cálculos del mes y «Puedes gastar»; funciones puras, «hoy» llega como argumento. Ver gotcha #13
 ├── context/                # UI concerns only — no entity data lives here (that's store/)
 │   ├── AuthContext.tsx     # user, login, logout, refreshUser — fires executePending() on login, reset()s every store on logout
 │   ├── ThemeContext.tsx    # light/dark toggle, persisted to localStorage + <html class="dark">
-│   └── ToastContext / ConfirmContext / NotificationContext
+│   └── ToastContext / ConfirmContext / NotificationContext / NewMovementContext (abre el formulario desde cualquier pantalla)
 │                             (each has a *ContextValue.ts sibling holding the hook — import from there, gotcha #23)
 ├── hooks/                  # Thin read-only views over store/ — none of these fetch anymore
-│   ├── useTransactionsByType.tsx   # period-scoped slice + previous-period comparison, behind TransactionsView
-│   ├── useAllTransactionsByType.tsx # unscoped slice by type, behind the history table
-│   ├── useWalletTransactions.tsx   # wallet-scoped slice, behind WalletDetail
-│   ├── useCategories.tsx / useWallets.tsx  # store reads; useCategories(includeHidden) filters client-side
+│   ├── useMovements.ts             # by type and wallet: period slice, previous period and full history
+│   ├── useMonthOverview.ts         # the month for the home screen; data only when both stores are ready
+│   ├── useCategories.tsx / useWallets.tsx / useRecurring.tsx  # store reads; useCategories(includeHidden) filters client-side
+│   ├── useIsMobile.ts              # media query, not data
 │   └── useSelectedWallet.tsx       # localStorage-backed UI preference, not data
 ├── components/
-│   ├── layout/             # Sidebar (desktop), BottomNav + MobileHeader (mobile), AppShell (wraps both)
-│   ├── transactions/       # TransactionsView (generic, parametrized by type) + TransactionTable, TransactionFilters,
-│   │                         TransactionFormModal, CategoryFormModal. Also still has MonthlyChart/CategoryPieChart,
-│   │                         but those are now only used by WalletDetail.tsx, NOT TransactionsView.
-│   ├── charts/             # TimeBarChart, CategoryDonut, ChartTooltip — the newer chart components TransactionsView
-│   │                         actually uses (period-driven, see gotcha below); a naming split from components/transactions/ worth knowing about.
-│   ├── recurring/          # StatusBadge, PendingConfirmationBanner, RecurringFormModal, RecurringTable
-│   ├── categories/         # CategoryFormModal
-│   ├── wallets/            # WalletFormModal, WalletRuleFormModal, WalletRulesPanel
-│   ├── goals/              # GoalFormModal
+│   ├── ui/                 # Card, Button, Field, Dialog, ProgressBar, Segmented, Skeleton, EmptyState, ErrorState, PageHeader, Toaster
+│   ├── layout/             # Sidebar (icon rail on tablet, full on desktop), BottomNav + MobileHeader + MovementsTabs (phone),
+│   │                         AccountMenu, AppShell, AuthLayout, navItems.ts
+│   ├── home/               # the cards of the home screen (pages/Dashboard.tsx)
+│   ├── movements/          # summary, filters and the list grouped by day; used by Movements and WalletDetail
+│   ├── transactions/       # TransactionFormModal + transactionFilters.ts
+│   ├── charts/             # TimeBarChart, CategoryBars, ChartTooltip
+│   ├── categories/         # CategoryFormModal, CategoryMark (icon or initial + color dot; icons in utils/categoryIcon.ts)
+│   ├── recurring/          # RecurringList, PendingConfirmationBanner, RecurringFormModal
+│   ├── wallets/            # WalletFormModal, WalletRuleFormModal, WalletRulesPanel, WalletSummary, describeRule.ts
+│   ├── goals/              # GoalItem, GoalFormModal, goalView.ts (state and caption, shared with the home card)
 │   ├── admin/              # AccountRecoveryModal
-│   ├── brand/              # Logo.tsx (<Logo> = the image, <Wordmark> = the app name) + logo.png. See gotcha #17.
-│   ├── CaptchaWidget.tsx   # Turnstile por <script> + render explícito, sin dependencia npm. Sin site key devuelve null (dev/CI).
-│   └── dashboard/          # SummaryCard, MonthlyTrendChart, ExpenseDonut, panels.tsx (GoalsPreview, WalletsPreview, RecentTransactionsPreview)
+│   ├── brand/              # Logo.tsx (<Logo> = the SVG, <Wordmark> = the app name). See gotcha #17.
+│   └── CaptchaWidget.tsx   # Turnstile por <script> + render explícito, sin dependencia npm. Sin site key devuelve null (dev/CI).
 ├── pages/                  # One per route; most are thin wrappers around the components above. Includes
 │                             Admin.tsx (behind AdminRoute), Goals.tsx, Register.tsx (also serves
 │                             /resend-verification, /verify-email and /recover-account through its `mode` prop), NotFound.tsx (catch-all "*" route).
@@ -216,11 +214,13 @@ src/
 └── utils/date.tsx          # Date range helpers + formatCurrency (MXN, centralized)
 ```
 
-**Key reusability decision**: `TransactionsView` is generic over `type: "income" | "expense"` and used by both `Income.tsx` and `Expenses.tsx` — do not duplicate this component. Recurring and Wallets intentionally do **not** share this component; they have different domain concerns (see gotchas #9–10).
+**Routes** (`App.tsx`): public `/`, `/login`, `/register`, `/resend-verification`, `/verify-email`, `/recover-account`; with session `/dashboard` (Inicio), `/movements`, `/recurring`, `/categories`, `/wallets`, `/wallets/:walletId`, `/goals`, `/history`, `/settings`, `/admin`. `/income` and `/expenses` only redirect to `/movements?type=…`. On phones `/recurring` and `/categories` are tabs of Movimientos.
+
+**Key reusability decision**: income and expenses are one screen, `pages/Movements.tsx`, filtered by `?type=` — do not split it again. Recurring and Wallets have their own components; they have different domain concerns (see gotchas #9–10). UI text is Spanish, using «tú»: «Movimientos», «Entró», «Salió», «Recurrentes», «Registrar ahora».
 
 **Layering rule**: `components/` and `pages/` → `hooks/` + `store/` → `api/`.
 
-The store layer covers **five** resources: transactions, categories, wallets, goals, recurring. For those, a component importing from `api/` directly is a bug — it bypasses the cache and reintroduces the duplicate-fetching the stores exist to kill. Everything else still calls `api/` directly and that's correct, because it has no store: `walletRules`, `logs`, `admin`, `users`, `auth`. Two deliberate exceptions inside the covered five: `exportTransactions`, which streams a file to disk rather than holding state (direct call from `TransactionsView` and `WalletDetail`), and `executePending`, which is a login-time side effect rather than a read (called from `AuthContext`, which then syncs the stores itself).
+The store layer covers **five** resources: transactions, categories, wallets, goals, recurring. For those, a component importing from `api/` directly is a bug — it bypasses the cache and reintroduces the duplicate-fetching the stores exist to kill. Everything else still calls `api/` directly and that's correct, because it has no store: `walletRules`, `logs`, `admin`, `users`, `auth`. Two deliberate exceptions inside the covered five: `exportTransactions`, which streams a file to disk rather than holding state (direct call from `Movements` and `WalletDetail`), and `executePending`, which is a login-time side effect rather than a read (called from `AuthContext`, which then syncs the stores itself).
 
 ## Things that are known-incomplete or intentionally deferred
 
