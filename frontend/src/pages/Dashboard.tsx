@@ -1,178 +1,193 @@
-
-import { useMemo, useState } from "react";
-import { TrendingUp, TrendingDown, Wallet as WalletIcon, Receipt } from "lucide-react";
-import { useTransactionsStore } from "../store/transactionsStore";
-import { useGoalsStore } from "../store/goalsStore";
-import { byPeriod, summarize } from "../store/selectors";
-import { useCategories } from "../hooks/useCategories";
-import { useWallets } from "../hooks/useWallets";
-import {
-  getPeriodRange,
-  getPreviousPeriodRange,
-  formatCurrency,
-  PERIOD_OPTIONS,
-  PERIOD_NOUN,
-  PERIOD_COMPARISON_LABEL,
-} from "../utils/date";
-import type { Period } from "../utils/date";
-import { SummaryCard } from "../components/dashboard/SummaryCard";
-import { MonthlyTrendChart } from "../components/dashboard/MonthlyTrendChart";
-import { ExpenseDonut } from "../components/dashboard/ExpenseDonut";
-import { GoalsPreview, WalletsPreview, RecentTransactionsPreview } from "../components/dashboard/panels";
+import type { ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
+import { Plus } from "lucide-react";
+import { GoalCard } from "../components/home/GoalCard";
+import { LatestMovements } from "../components/home/LatestMovements";
+import { MonthRhythm } from "../components/home/MonthRhythm";
+import { MonthStatCard } from "../components/home/MonthStatCard";
+import { SpendableCard } from "../components/home/SpendableCard";
+import { TopCategories } from "../components/home/TopCategories";
+import { UpcomingCard } from "../components/home/UpcomingCard";
 import { NotificationBell } from "../components/notifications/NotificationBell";
+import { Button } from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
+import { EmptyState } from "../components/ui/EmptyState";
+import { ErrorState } from "../components/ui/ErrorState";
+import { useMonthOverview } from "../hooks/useMonthOverview";
+import type { MonthOverview } from "../hooks/useMonthOverview";
+import { useCategoriesStore } from "../store/categoriesStore";
+import { useGoalsStore } from "../store/goalsStore";
+import { nearestGoal } from "../store/monthSelectors";
+import { formatCurrencyShort, formatDateOnly, todayKey } from "../utils/date";
 
-/** Variación % respecto al periodo anterior equivalente. null = no hay base para comparar. */
-function pctChange(current: number, previous: number): number | null {
-  if (previous === 0) return null;
-  return ((current - previous) / Math.abs(previous)) * 100;
+// El DOM va en el orden de móvil; desde tableta cada tarjeta se ubica por área.
+// Las clases van escritas completas para que Tailwind las encuentre.
+const GRID =
+  "grid grid-cols-2 gap-3 md:gap-4 " +
+  "md:[grid-template-areas:'hero_hero'_'income_expense'_'rhythm_rhythm'_'categories_categories'_'latest_latest'_'goal_upcoming'] " +
+  "min-[68.75rem]:grid-cols-12 " +
+  "min-[68.75rem]:[grid-template-areas:'hero_hero_hero_hero_hero_hero_income_income_income_expense_expense_expense'_'rhythm_rhythm_rhythm_rhythm_rhythm_rhythm_rhythm_categories_categories_categories_categories_categories'_'latest_latest_latest_latest_latest_latest_goal_goal_goal_upcoming_upcoming_upcoming']";
+
+// Cuenta sin movimientos: la bienvenida ocupa el lugar de las gráficas.
+const EMPTY_GRID =
+  "grid grid-cols-2 gap-3 md:gap-4 " +
+  "md:[grid-template-areas:'hero_hero'_'income_expense'_'welcome_welcome'_'goal_upcoming'] " +
+  "min-[68.75rem]:grid-cols-12 " +
+  "min-[68.75rem]:[grid-template-areas:'hero_hero_hero_hero_hero_hero_income_income_income_expense_expense_expense'_'welcome_welcome_welcome_welcome_welcome_welcome_goal_goal_goal_upcoming_upcoming_upcoming']";
+
+/** Tarjeta que depende de otro store: hasta que cargue no dice que está vacía. */
+function Loaded({
+  status,
+  error,
+  onRetry,
+  className,
+  children,
+}: {
+  status: string;
+  error: string | null;
+  onRetry: () => void;
+  className: string;
+  children: ReactNode;
+}) {
+  if (status === "ready") return <>{children}</>;
+  if (status === "error") {
+    return (
+      <Card className={className}>
+        <ErrorState message={error ?? "No se pudieron cargar los datos."} onRetry={onRetry} />
+      </Card>
+    );
+  }
+  return <div role="status" aria-label="Cargando" className={`min-h-48 animate-pulse rounded-card bg-card ${className}`} />;
 }
 
-/** Subtítulo bajo el título: rango de fechas de la ventana móvil seleccionada. */
-function rangeLabel(period: Period, range: { start_date: string; end_date: string }): string {
-  if (period === "all") return "Todo el historial";
-  const fmt = (d: string) =>
-    new Date(d + "T00:00:00").toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" });
-  return `${fmt(range.start_date)} – ${fmt(range.end_date)}`;
+function incomeCaption(data: MonthOverview): string {
+  const [first, second] = data.topIncome.map((t) => `${t.name} ${formatCurrencyShort(t.amount)}`);
+  if (!first) return "Nada ha entrado este mes";
+  return second ? `${first} y ${second}` : first;
+}
+
+function expenseCaption(weeks: MonthOverview["weeks"]): string {
+  const top = weeks.reduce((a, b) => (b.total > a.total ? b : a));
+  return top.total > 0 ? `La semana del ${parseInt(top.label, 10)} fue la más cara` : "Nada ha salido este mes";
+}
+
+function Cards({ data }: { data: MonthOverview }) {
+  const navigate = useNavigate();
+  const categories = useCategoriesStore((s) => s.items);
+  const categoriesStatus = useCategoriesStore((s) => s.status);
+  const categoriesError = useCategoriesStore((s) => s.error);
+  const goals = useGoalsStore((s) => s.items);
+  const goalsStatus = useGoalsStore((s) => s.status);
+  const goalsError = useGoalsStore((s) => s.error);
+  const day = Number(data.today.slice(8));
+
+  return (
+    <div className={data.hasTransactions ? GRID : EMPTY_GRID}>
+      <SpendableCard
+        spendable={data.spendable}
+        hasPayments={data.payments.length > 0}
+        className="col-span-2 md:[grid-area:hero]"
+      />
+      <MonthStatCard
+        title="Entró"
+        amount={data.income}
+        caption={incomeCaption(data)}
+        bars={data.topIncome.map((t) => t.amount)}
+        barClass="bg-ink dark:bg-lime"
+        className="md:[grid-area:income]"
+      />
+      <MonthStatCard
+        title="Salió"
+        amount={data.expenses}
+        caption={expenseCaption(data.weeks)}
+        // Solo las semanas que ya empezaron.
+        bars={data.weeks.slice(0, Math.ceil(day / 7)).map((w) => w.total)}
+        barClass="bg-wine dark:bg-[#d5d8da]"
+        className="md:[grid-area:expense]"
+      />
+      <UpcomingCard payments={data.payments} today={data.today} className="col-span-2 md:col-span-1 md:[grid-area:upcoming]" />
+      {data.hasTransactions ? (
+        <>
+          <LatestMovements
+            transactions={data.recent}
+            categories={categories}
+            today={data.today}
+            className="col-span-2 md:[grid-area:latest]"
+          />
+          <MonthRhythm days={data.days} className="col-span-2 md:[grid-area:rhythm]" />
+        </>
+      ) : (
+        <Card className="col-span-2 flex items-center justify-center md:[grid-area:welcome]">
+          <EmptyState
+            title="Anota tu primer movimiento"
+            text="Con él empezamos a calcular cuánto puedes gastar."
+            action={<Button onClick={() => navigate("/movements")}>Nuevo movimiento</Button>}
+          />
+        </Card>
+      )}
+      <Loaded
+        status={goalsStatus}
+        error={goalsError}
+        onRetry={() => useGoalsStore.getState().refresh()}
+        className="col-span-2 md:col-span-1 md:[grid-area:goal]"
+      >
+        <GoalCard goal={nearestGoal(goals)} className="col-span-2 md:col-span-1 md:[grid-area:goal]" />
+      </Loaded>
+      {data.hasTransactions && (
+        <Loaded
+          status={categoriesStatus}
+          error={categoriesError}
+          onRetry={() => useCategoriesStore.getState().refresh()}
+          className="col-span-2 md:[grid-area:categories]"
+        >
+          <TopCategories totals={data.categories} categories={categories} className="col-span-2 md:[grid-area:categories]" />
+        </Loaded>
+      )}
+    </div>
+  );
+}
+
+function headerDate(today: string): string {
+  const text = formatDateOnly(today, { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 export default function Dashboard() {
-  const [period, setPeriod] = useState<Period>("month");
-
-  const { categories } = useCategories();
-  const { wallets } = useWallets();
-  const goals = useGoalsStore((s) => s.items);
-
-  // Todo sale de memoria (ver store/transactionsStore): ni transacciones ni
-  // KPIs piden nada al servidor, así que cambiar de periodo es instantáneo.
-  const items = useTransactionsStore((s) => s.items);
-  const transactionsStatus = useTransactionsStore((s) => s.status);
-  const transactionsError = useTransactionsStore((s) => s.error);
-
-  const currentRange = useMemo(() => getPeriodRange(period), [period]);
-  const previousRange = useMemo(() => getPreviousPeriodRange(period), [period]);
-  const transactions = useMemo(() => byPeriod(items, currentRange), [items, currentRange]);
-  const prevTransactions = useMemo(
-    () => (previousRange ? byPeriod(items, previousRange) : []),
-    [items, previousRange]
-  );
-
-  // Los KPIs sustituyen a GET /transactions/summary. Solo son válidos con la
-  // carga COMPLETA: mientras el store esté en "partial" (varios lotes, >500
-  // movimientos) los totales estarían incompletos, y un total incompleto se
-  // lee igual que uno correcto. Por eso abajo se espera a "ready".
-  const summary = useMemo(() => summarize(transactions), [transactions]);
-  const prevSummary = useMemo(
-    () => (previousRange ? summarize(prevTransactions) : null),
-    [prevTransactions, previousRange]
-  );
-
-  const totalIncome = summary.total_income;
-  const totalExpenses = summary.total_expenses;
-  const balance = summary.balance;
-  const transactionsCount = summary.count;
-
-  const prevIncome = prevSummary?.total_income ?? 0;
-  const prevExpenses = prevSummary?.total_expenses ?? 0;
-  const prevBalance = prevSummary?.balance ?? 0;
-  const prevTransactionsCount = prevSummary?.count ?? 0;
-
-  const expenseTx = transactions.filter((t) => t.type === "expense");
-  const defaultWallet = wallets.find((w) => w.is_default);
-
-  if (transactionsStatus !== "ready" && transactionsStatus !== "error") {
-    return <p className="text-ink-muted-light dark:text-ink-muted-dark">Cargando resumen...</p>;
-  }
-
-  // Sin esto, un fallo de carga pintaría los KPIs en cero, que se leen como
-  // "no tienes movimientos" en lugar de "no pudimos cargarlos".
-  if (transactionsStatus === "error") {
-    return <p className="text-negative">{transactionsError ?? "No se pudieron cargar los datos del periodo."}</p>;
-  }
+  const { status, error, retry, data } = useMonthOverview();
+  const navigate = useNavigate();
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-1">
-        <h1 className="text-xl sm:text-2xl font-semibold text-ink-light dark:text-ink-dark">Resumen</h1>
-        {/* En móvil ya está la campana de MobileHeader; esta es solo para desktop. */}
-        <div className="hidden md:block">
+    <div className="flex flex-col gap-3 text-ink md:gap-4">
+      <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+        <div className="min-w-0">
+          <h1 className="text-[2.0625rem] leading-[1.05] font-extrabold tracking-[-0.05em] md:text-[clamp(2.375rem,4.4vw,3.75rem)] md:tracking-[-0.045em]">
+            Tu dinero, a tu ritmo
+          </h1>
+          <p className="mt-2 text-muted">{headerDate(data?.today ?? todayKey())}</p>
+        </div>
+        {/* En móvil, el «+» de la barra y la campana del encabezado hacen este papel. */}
+        <div className="hidden items-center gap-2 md:flex">
+          <Button icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => navigate("/movements")}>
+            Nuevo movimiento
+          </Button>
           <NotificationBell align="right" />
         </div>
-      </div>
-      <p className="text-ink-muted-light dark:text-ink-muted-dark mb-4 capitalize">
-        {rangeLabel(period, currentRange)}
-      </p>
+      </header>
 
-      {/* Selector de periodo: mismo patrón que Ingresos/Egresos */}
-      <div className="flex flex-wrap gap-2 mb-6">
-        {PERIOD_OPTIONS.map((o) => (
-          <button
-            key={o.value}
-            onClick={() => setPeriod(o.value)}
-            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-              period === o.value
-                ? "bg-accent text-white"
-                : "border border-line-light dark:border-line-dark text-ink-muted-light dark:text-ink-muted-dark hover:text-ink-light dark:hover:text-ink-dark"
-            }`}
-          >
-            {o.label}
-          </button>
-        ))}
-      </div>
-
-      {/* KPIs con comparación vs. periodo anterior equivalente */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <SummaryCard
-          label={`Ingresos ${PERIOD_NOUN[period]}`}
-          value={formatCurrency(totalIncome)}
-          icon={<TrendingUp size={20} />}
-          tone="positive"
-          delta={prevSummary ? pctChange(totalIncome, prevIncome) : null}
-          higherIsBetter
-          deltaLabel={PERIOD_COMPARISON_LABEL[period]}
-        />
-        <SummaryCard
-          label={`Egresos ${PERIOD_NOUN[period]}`}
-          value={formatCurrency(totalExpenses)}
-          icon={<TrendingDown size={20} />}
-          tone="negative"
-          delta={prevSummary ? pctChange(totalExpenses, prevExpenses) : null}
-          higherIsBetter={false}
-          deltaLabel={PERIOD_COMPARISON_LABEL[period]}
-        />
-        <SummaryCard
-          label={`Balance ${PERIOD_NOUN[period]}`}
-          value={formatCurrency(balance)}
-          icon={<WalletIcon size={20} />}
-          tone={balance >= 0 ? "positive" : "negative"}
-          delta={prevSummary ? pctChange(balance, prevBalance) : null}
-          higherIsBetter
-          deltaLabel={PERIOD_COMPARISON_LABEL[period]}
-        />
-        <SummaryCard
-          label={`Transacciones ${PERIOD_NOUN[period]}`}
-          value={String(transactionsCount)}
-          icon={<Receipt size={20} />}
-          delta={prevSummary ? pctChange(transactionsCount, prevTransactionsCount) : null}
-          deltaLabel={PERIOD_COMPARISON_LABEL[period]}
-        />
-      </div>
-
-      {/* Gráficas: tendencia + distribución de gastos */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-6">
-        <MonthlyTrendChart transactions={transactions} period={period} />
-        <ExpenseDonut transactions={expenseTx} categories={categories} />
-      </div>
-
-      {/* Paneles de acceso rápido */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
-        <GoalsPreview goals={goals} />
-        <WalletsPreview wallets={wallets} />
-        <RecentTransactionsPreview
-          transactions={[...transactions, ...prevTransactions]}
-          categories={categories}
-          walletTo={defaultWallet ? `/wallets/${defaultWallet.id}` : undefined}
-        />
-      </div>
+      {data ? (
+        <Cards data={data} />
+      ) : status === "error" ? (
+        <Card>
+          <ErrorState message={error ?? "No se pudieron cargar tus datos."} onRetry={retry} />
+        </Card>
+      ) : (
+        <div role="status" aria-label="Cargando tu resumen" className="grid animate-pulse grid-cols-2 gap-3 md:gap-4">
+          <div className="col-span-2 h-75 rounded-card bg-card" />
+          <div className="h-36 rounded-card bg-card md:h-56" />
+          <div className="h-36 rounded-card bg-card md:h-56" />
+          <div className="col-span-2 h-64 rounded-card bg-card" />
+        </div>
+      )}
     </div>
   );
 }

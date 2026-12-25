@@ -3,7 +3,7 @@
 import { byPeriod, summarize } from "./selectors";
 import { formatDateKey, parseDateOnly } from "../utils/date";
 import type { PeriodRange } from "../utils/date";
-import type { RecurringFrequency, RecurringTransaction, Transaction } from "../types";
+import type { GoalProgress, RecurringFrequency, RecurringTransaction, Transaction } from "../types";
 
 export interface UpcomingPayment {
   id: string; // en recurrentes es "id:fecha", porque una puede repetirse en el mes
@@ -129,4 +129,10 @@ export function expensesByCategory(transactions: Transaction[]): { categoryId: s
   return Array.from(totals, ([categoryId, total]) => ({ categoryId, total: toCents(total) })).sort(
     (a, b) => b.total - a.total
   );
+}
+
+/** La meta activa que termina antes. */
+export function nearestGoal(goals: GoalProgress[]): GoalProgress | null {
+  const active = goals.filter((g) => g.is_active && g.status === "active");
+  return active.sort((a, b) => a.end_date.localeCompare(b.end_date))[0] ?? null;
 }
