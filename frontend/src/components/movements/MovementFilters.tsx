@@ -22,10 +22,12 @@ export function MovementFilters({ filters, onChange, categories, resultCount, to
   const isMobile = useIsMobile();
   const [open, setOpen] = useState(false);
   const count = activeFilterCount(filters);
+  // Montos y fechas: los que en escritorio quedan tras «Más filtros».
+  const extraCount = activeFilterCount({ ...filters, name: "", categoryId: "" });
   const set = (patch: Partial<TxFilters>) => onChange({ ...filters, ...patch });
 
-  const fields = (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-6">
+  const main = (
+    <>
       <div className="col-span-2 md:col-span-1">
         <Field label="Buscar">
           {(props) => (
@@ -45,6 +47,10 @@ export function MovementFilters({ filters, onChange, categories, resultCount, to
           )}
         </Field>
       </div>
+    </>
+  );
+  const extra = (
+    <>
       <Field label="Monto mínimo">
         {(props) => (
           <input {...props} type="number" min="0" inputMode="decimal" value={filters.minAmount} onChange={(e) => set({ minAmount: sanitizeAmountInput(e.target.value) })} className={fieldClass} />
@@ -61,7 +67,7 @@ export function MovementFilters({ filters, onChange, categories, resultCount, to
       <Field label="Hasta">
         {(props) => <input {...props} type="date" value={filters.dateTo} onChange={(e) => set({ dateTo: e.target.value })} className={fieldClass} />}
       </Field>
-    </div>
+    </>
   );
 
   const clear = count > 0 && (
@@ -76,7 +82,13 @@ export function MovementFilters({ filters, onChange, categories, resultCount, to
   if (!isMobile) {
     return (
       <div className="flex flex-col gap-3">
-        {fields}
+        <div className="grid grid-cols-[2fr_1fr_auto] items-end gap-3">
+          {main}
+          <Button variant="secondary" icon={<SlidersHorizontal size={18} />} aria-expanded={open} onClick={() => setOpen(!open)}>
+            {extraCount > 0 ? `Más filtros (${extraCount})` : "Más filtros"}
+          </Button>
+        </div>
+        {open && <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{extra}</div>}
         {count > 0 && <div className="flex flex-wrap items-center justify-between gap-3">{shown}{clear}</div>}
       </div>
     );
@@ -90,7 +102,10 @@ export function MovementFilters({ filters, onChange, categories, resultCount, to
       {shown}
       {open && (
         <Dialog title="Filtros" onClose={() => setOpen(false)}>
-          {fields}
+          <div className="grid grid-cols-2 gap-3">
+            {main}
+            {extra}
+          </div>
           <div className="mt-5 flex flex-col gap-2">
             <Button onClick={() => setOpen(false)}>
               Ver {resultCount} {resultCount === 1 ? "resultado" : "resultados"}

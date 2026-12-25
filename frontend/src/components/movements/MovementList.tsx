@@ -35,7 +35,7 @@ export function MovementList({ transactions, categories, onEdit, onDelete }: Mov
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-2">
       {Array.from(days, ([date, rows]) => (
         <div key={date}>
           <h3 className="text-sm font-semibold text-muted">{formatDayLabel(date, today)}</h3>
@@ -49,7 +49,7 @@ export function MovementList({ transactions, categories, onEdit, onDelete }: Mov
                     type="button"
                     aria-expanded={open}
                     onClick={() => setOpenId(open ? null : t.id)}
-                    className="flex w-full min-w-0 items-center gap-3.5 rounded-chip py-2.5 text-left hover:bg-chip"
+                    className="flex w-full min-w-0 items-center gap-3.5 rounded-chip py-2 text-left hover:bg-chip"
                   >
                     <CategoryMark category={category} />
                     {/* Si el monto no deja sitio al concepto, pasa al renglón de abajo. */}
@@ -81,7 +81,7 @@ export function MovementList({ transactions, categories, onEdit, onDelete }: Mov
                             <Button variant="secondary" icon={<Pencil size={16} />} onClick={() => onEdit(t)}>Editar</Button>
                           )}
                           {onDelete && (
-                            <Button variant="ghost" className="text-danger" icon={<Trash2 size={16} />} onClick={() => onDelete(t)}>Eliminar</Button>
+                            <Button variant="ghost" className="text-danger!" icon={<Trash2 size={16} />} onClick={() => onDelete(t)}>Eliminar</Button>
                           )}
                         </div>
                       )}
@@ -95,7 +95,7 @@ export function MovementList({ transactions, categories, onEdit, onDelete }: Mov
       ))}
 
       {totalPages > 1 && (
-        <nav aria-label="Páginas del historial" className="flex items-center justify-center gap-3">
+        <nav aria-label="Páginas del historial" className="mt-2 flex items-center justify-center gap-3">
           <Button variant="secondary" aria-label="Página anterior" disabled={current === 0} onClick={() => setPage(current - 1)}>
             <ChevronLeft size={18} aria-hidden="true" />
           </Button>
