@@ -1,12 +1,15 @@
 
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { X } from "lucide-react";
 import { useWallets } from "../../hooks/useWallets";
 import { useCategories } from "../../hooks/useCategories";
 import type { Goal, GoalType } from "../../types";
 import type { GoalPayload } from "../../api/goals";
-import { sanitizeAmountInput } from "../../utils/numberInput";
+import { parseAmountInput, sanitizeAmountInput } from "../../utils/numberInput";
+import { Button } from "../ui/Button";
+import { Dialog } from "../ui/Dialog";
+import { Field } from "../ui/Field";
+import { fieldClass } from "../ui/fieldClass";
 
 interface Props {
   goal: Goal | null;
@@ -31,7 +34,8 @@ export function GoalFormModal({ goal, onClose, onSubmit }: Props) {
   const [categoryId, setCategoryId] = useState(goal?.category_id ?? "");
 
   const { wallets } = useWallets();
-  const { categories } = useCategories();
+  // Se conserva la categoría de la meta aunque ahora esté oculta.
+  const categories = useCategories(true).categories.filter((c) => !c.is_hidden || c.id === goal?.category_id);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -44,13 +48,20 @@ export function GoalFormModal({ goal, onClose, onSubmit }: Props) {
       return;
     }
 
+    const amount = parseAmountInput(targetAmount);
+    if (!(amount > 0)) {
+      setError("Escribe un monto mayor que cero.");
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       await onSubmit({
         name,
-        description: description || undefined,
+        // "" borra la que había; sin ella no se envía nada.
+        description: description || (goal?.description ? "" : undefined),
         goal_type: goalType,
-        target_amount: Number(targetAmount),
+        target_amount: amount,
         start_date: startDate,
         end_date: endDate,
         wallet_id: walletId || null,
@@ -64,97 +75,72 @@ export function GoalFormModal({ goal, onClose, onSubmit }: Props) {
     }
   }
 
-  const inputClass =
-    "w-full px-3 py-2 rounded-lg border border-line-light dark:border-line-dark bg-transparent focus:outline-none focus:ring-2 focus:ring-accent";
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-      <div className="w-full max-w-md rounded-xl bg-surface-elevated-light dark:bg-surface-elevated-dark border border-line-light dark:border-line-dark p-6 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-ink-light dark:text-ink-dark">
-            {goal ? "Editar" : "Nueva"} meta
-          </h2>
-          <button onClick={onClose} className="text-ink-muted-light dark:text-ink-muted-dark">
-            <X size={18} />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <div>
-            <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">Nombre</label>
-            <input value={name} onChange={(e) => setName(e.target.value)} required className={inputClass} />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">Descripción (opcional)</label>
-            <input value={description} onChange={(e) => setDescription(e.target.value)} className={inputClass} />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">Tipo de meta</label>
-            <select value={goalType} onChange={(e) => setGoalType(e.target.value as GoalType)} className={inputClass}>
+    <Dialog title={goal ? "Editar meta" : "Nueva meta"} onClose={onClose}>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <Field label="Nombre">
+          {(props) => <input {...props} required maxLength={150} value={name} onChange={(e) => setName(e.target.value)} className={fieldClass} />}
+        </Field>
+        <Field label="Descripción (opcional)">
+          {(props) => <input {...props} maxLength={150} value={description} onChange={(e) => setDescription(e.target.value)} className={fieldClass} />}
+        </Field>
+        <Field label="Tipo de meta">
+          {(props) => (
+            <select {...props} value={goalType} onChange={(e) => setGoalType(e.target.value as GoalType)} className={fieldClass}>
               {GOAL_TYPE_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>{o.label}</option>
               ))}
             </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">Monto objetivo</label>
+          )}
+        </Field>
+        <Field label="Monto objetivo">
+          {(props) => (
             <input
-              type="number"
-              step="0.01"
-              min="0"
+              {...props}
+              required
+              inputMode="decimal"
               value={targetAmount}
               onChange={(e) => setTargetAmount(sanitizeAmountInput(e.target.value))}
-              required
-              className={inputClass}
+              className={fieldClass}
             />
-          </div>
-
-          <div className="flex gap-3">
-            <div className="flex-1">
-              <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">Desde</label>
-              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required className={inputClass} />
-            </div>
-            <div className="flex-1">
-              <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">Hasta</label>
-              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required className={inputClass} />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">Cartera (opcional)</label>
-            <select value={walletId} onChange={(e) => setWalletId(e.target.value)} className={inputClass}>
-              <option value="">Todas las transacciones</option>
+          )}
+        </Field>
+        <div className="grid grid-cols-1 gap-4 min-[26rem]:grid-cols-2">
+        <Field label="Desde">
+          {(props) => <input {...props} type="date" required value={startDate} onChange={(e) => setStartDate(e.target.value)} className={fieldClass} />}
+        </Field>
+        <Field label="Hasta">
+          {(props) => <input {...props} type="date" required value={endDate} onChange={(e) => setEndDate(e.target.value)} className={fieldClass} />}
+        </Field>
+        </div>
+        <Field label="Cartera (opcional)">
+          {(props) => (
+            <select {...props} value={walletId} onChange={(e) => setWalletId(e.target.value)} className={fieldClass}>
+              <option value="">Todos los movimientos</option>
               {wallets.map((w) => (
                 <option key={w.id} value={w.id}>{w.name}</option>
               ))}
             </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">Categoría (opcional)</label>
-            <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={inputClass}>
+          )}
+        </Field>
+        <Field label="Categoría (opcional)">
+          {(props) => (
+            <select {...props} value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={fieldClass}>
               <option value="">Todas las categorías</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </select>
-          </div>
+          )}
+        </Field>
 
-          {error && <p className="text-sm text-negative">{error}</p>}
+        {error && <p role="alert" className="text-sm font-semibold text-danger">{error}</p>}
 
-          <div className="flex gap-3 mt-2">
-            <button type="button" onClick={onClose} className="flex-1 px-4 py-2 rounded-lg border border-line-light dark:border-line-dark text-ink-light dark:text-ink-dark">
-              Cancelar
-            </button>
-            <button type="submit" disabled={isSubmitting} className="flex-1 px-4 py-2 rounded-lg bg-accent text-white font-medium hover:opacity-90 disabled:opacity-50">
-              {isSubmitting ? "Guardando..." : "Guardar"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div className="mt-1 grid grid-cols-2 gap-3">
+          <Button variant="secondary" onClick={onClose}>Cancelar</Button>
+          <Button type="submit" disabled={isSubmitting}>{isSubmitting ? "Guardando..." : "Guardar"}</Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
