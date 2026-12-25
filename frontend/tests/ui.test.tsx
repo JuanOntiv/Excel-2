@@ -108,6 +108,12 @@ test("Segmented avisa el cambio", async () => {
   expect(onChange).toHaveBeenCalledWith("income");
 });
 
+// jsdom no mide: con base 0 (flex-1) una etiqueta larga se salía de su pastilla en móvil.
+test("Segmented reparte el ancho según el texto de cada opción", () => {
+  render(<Segmented label="Secciones" value="a" options={[{ value: "a", label: "Movimientos" }]} onChange={() => {}} />);
+  expect(screen.getByRole("button", { name: "Movimientos" })).toHaveClass("flex-auto", "px-2");
+});
+
 function ConfirmHarness({ onResult }: { onResult: (value: boolean) => void }) {
   const confirm = useConfirm();
   return (
