@@ -28,8 +28,8 @@ export function GoalCard({ goal, className = "" }: GoalCardProps) {
   return (
     <Card tone="lime" className={`flex flex-col ${className}`}>
       <h2 className="text-[1.3125rem] leading-tight font-bold">
-        {/* Área de toque de 44 px; el margen negativo conserva el espacio de una línea. */}
-        <Link to="/goals" className="-my-[9px] flex min-h-11 w-fit items-center underline-offset-3 hover:underline">{goal.name}</Link>
+        {/* El relleno da el área de toque de 44 px y el margen lo compensa, con una línea o con varias. */}
+        <Link to="/goals" className="-my-2.5 block min-h-11 w-fit py-2.5 underline-offset-3 hover:underline">{goal.name}</Link>
       </h2>
       <p className="mt-1 text-sm">{view.caption}</p>
       <div className="mt-auto pt-6">
