@@ -37,7 +37,7 @@ export function formatSignedCurrency(amount: number, type: "income" | "expense")
 }
 
 // ---------------------------------------------------------------------------
-// Periodos seleccionables en las vistas de Ingresos/Egresos.
+// Periodos seleccionables en la vista de Movimientos.
 // ---------------------------------------------------------------------------
 
 export type Period = "week" | "month" | "quarter" | "half" | "year" | "all";
@@ -141,6 +141,12 @@ export function formatCurrency(amount: number): string {
     maximumFractionDigits: 2,
   }).format(Math.abs(amount));
   return (amount < 0 ? "-$" : "$") + formatted;
+}
+
+/** Marca corta de un eje de montos: un decimal para que dos marcas no digan lo mismo. */
+export function formatAxisAmount(value: number): string {
+  if (Math.abs(value) >= 1_000_000) return `$${Math.round(value / 100_000) / 10}M`;
+  return Math.abs(value) >= 1000 ? `$${Math.round(value / 100) / 10}k` : `$${value}`;
 }
 
 // Para las cifras grandes: omite los centavos solo si son cero.

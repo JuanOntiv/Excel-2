@@ -1,6 +1,7 @@
+import { useCallback } from "react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { ChartTooltip } from "./ChartTooltip";
-import { formatCurrency, formatDateKey, getPeriodRange, parseDateOnly } from "../../utils/date";
+import { formatAxisAmount, formatCurrency,formatDateKey, getPeriodRange, parseDateOnly } from "../../utils/date";
 import type { Transaction } from "../../types";
 import type { Period } from "../../utils/date";
 import { Card } from "../ui/Card";
@@ -137,11 +138,6 @@ const GRANULARITY_TITLE: Record<Granularity, string> = {
   month: "Por mes",
 };
 
-function axisLabel(v: number): string {
-  if (Math.abs(v) >= 1_000_000) return `$${Math.round(v / 100_000) / 10}M`;
-  return Math.abs(v) >= 1000 ? `$${Math.round(v / 1000)}k` : `$${v}`;
-}
-
 const SERIES = [
   { key: "income", name: "Entró", color: "var(--series-in)" },
   { key: "expense", name: "Salió", color: "var(--series-out)" },
@@ -161,6 +157,13 @@ export function TimeBarChart({ transactions, period, title, compare = false }: P
   const needsScroll = granularity === "day" || data.length > MAX_BUCKETS_BEFORE_SCROLL;
   const chartWidth = needsScroll ? data.length * PX_PER_BAR : undefined;
   const heading = title ? `${title} · ${GRANULARITY_TITLE[granularity]}` : GRANULARITY_TITLE[granularity];
+  // Con scroll se abre en lo más reciente: al principio, hoy quedaba fuera de la vista.
+  const showLatest = useCallback(
+    (el: HTMLDivElement | null) => {
+      if (el && chartWidth) el.scrollLeft = el.scrollWidth;
+    },
+    [chartWidth],
+  );
 
   return (
     <Card>
@@ -181,7 +184,7 @@ export function TimeBarChart({ transactions, period, title, compare = false }: P
         <p className="text-sm text-muted">Sin movimientos en este periodo.</p>
       ) : (
         // figure y no img: así no se oculta la navegación con teclado de la gráfica.
-        <div role="figure" aria-label={describeChart(heading, data, compare)} className={needsScroll ? "overflow-x-auto" : ""}>
+        <div ref={showLatest} role="figure" aria-label={describeChart(heading, data, compare)} className={needsScroll ? "overflow-x-auto" : ""}>
           <div style={needsScroll ? { width: chartWidth, minWidth: "100%" } : undefined}>
             <ResponsiveContainer width="100%" height={260}>
               <BarChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }} barGap={2}>
@@ -192,7 +195,7 @@ export function TimeBarChart({ transactions, period, title, compare = false }: P
                   tickLine={false}
                   axisLine={false}
                   tick={{ fontSize: 12, fill: "var(--muted)" }}
-                  tickFormatter={axisLabel}
+                  tickFormatter={formatAxisAmount}
                 />
                 <Tooltip cursor={{ fill: "var(--ink)", opacity: 0.06 }} content={<ChartTooltip />} />
                 {compare ? (
