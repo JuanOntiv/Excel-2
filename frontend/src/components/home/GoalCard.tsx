@@ -35,7 +35,8 @@ export function GoalCard({ goal, className = "" }: GoalCardProps) {
   return (
     <Card tone="lime" className={`flex flex-col ${className}`}>
       <h2 className="text-[1.3125rem] leading-tight font-bold">
-        <Link to="/goals" className="underline-offset-3 hover:underline">{goal.name}</Link>
+        {/* Área de toque de 44 px; el margen negativo conserva el espacio de una línea. */}
+        <Link to="/goals" className="-my-[9px] flex min-h-11 w-fit items-center underline-offset-3 hover:underline">{goal.name}</Link>
       </h2>
       <p className="mt-1 text-sm">{remainingText(goal)}</p>
       <div className="mt-auto pt-6">

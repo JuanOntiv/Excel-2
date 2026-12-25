@@ -93,6 +93,12 @@ describe("inicio", () => {
     expect(within(card("Lo que viene")).getByText("$3,881")).toBeInTheDocument();
   });
 
+  it("el enlace a Metas mide al menos 44 px", () => {
+    load();
+    show();
+    expect(screen.getByRole("link", { name: "Viaje a Oaxaca" })).toHaveClass("min-h-11");
+  });
+
   it("el DOM sigue el orden de móvil", () => {
     load();
     show();
