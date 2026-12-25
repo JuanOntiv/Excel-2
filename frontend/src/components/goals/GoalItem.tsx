@@ -41,7 +41,22 @@ export function GoalItem({ goal, scope, featured, onEdit, onDelete, onCancel, on
   return (
     <Card as="article" tone={featured ? "lime" : "plain"} className="flex flex-col gap-3">
       <div>
-        <h2 className="text-lg font-bold">{goal.name}</h2>
+        <div className="flex items-start justify-between gap-2">
+          <h2 className="min-w-0 text-lg font-bold">{goal.name}</h2>
+          <div className="-my-2 -mr-3 flex shrink-0">
+            <button type="button" aria-label={`Editar ${goal.name}`} title="Editar" onClick={onEdit} className={action}>
+              <Pencil size={18} aria-hidden="true" />
+            </button>
+            {goal.status === "active" && (
+              <button type="button" aria-label={`Cancelar ${goal.name}`} title="Cancelar meta" onClick={onCancel} className={action}>
+                <Ban size={18} aria-hidden="true" />
+              </button>
+            )}
+            <button type="button" aria-label={`Eliminar ${goal.name}`} title="Eliminar" onClick={onDelete} className={action}>
+              <Trash2 size={18} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
         {goal.description && <p className={`text-sm ${quiet}`}>{goal.description}</p>}
         <p className={`text-sm ${quiet}`}>
           {TYPE_LABELS[goal.goal_type]}
@@ -49,7 +64,7 @@ export function GoalItem({ goal, scope, featured, onEdit, onDelete, onCancel, on
         </p>
       </div>
 
-      <div>
+      <div className="mt-auto">
         <BigFigure text={money(goal.current_amount)} max="2.125rem" />
         <p className={`mt-1 flex flex-wrap justify-between gap-x-3 text-sm ${quiet}`}>
           <span>de {money(goal.target_amount)}</span>
@@ -65,31 +80,16 @@ export function GoalItem({ goal, scope, featured, onEdit, onDelete, onCancel, on
       </div>
 
       {goal.can_close && !keptOpen && (
-        <div role="status" className="rounded-chip border border-line bg-card p-3 text-sm text-ink">
-          <p className="mb-3">
+        <div role="status" className="flex flex-wrap items-center gap-2">
+          <span className="sr-only">
             {goal.goal_type === "expense_limit" ? "Pasaste el límite." : "Llegaste al objetivo."} Puedes cerrar la meta o
             dejarla abierta hasta que termine.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={onClose}>Cerrar meta</Button>
-            <Button variant="secondary" onClick={() => setKeptOpen(true)}>Dejarla abierta</Button>
-          </div>
+          </span>
+          <Button onClick={onClose} className={featured ? "dark:bg-hero dark:text-white" : ""}>Cerrar meta</Button>
+          <Button variant={featured ? "surface" : "secondary"} onClick={() => setKeptOpen(true)}>Dejarla abierta</Button>
         </div>
       )}
 
-      <div className="mt-auto flex justify-end gap-1">
-        <button type="button" aria-label={`Editar ${goal.name}`} title="Editar" onClick={onEdit} className={action}>
-          <Pencil size={18} aria-hidden="true" />
-        </button>
-        {goal.status === "active" && (
-          <button type="button" aria-label={`Cancelar ${goal.name}`} title="Cancelar meta" onClick={onCancel} className={action}>
-            <Ban size={18} aria-hidden="true" />
-          </button>
-        )}
-        <button type="button" aria-label={`Eliminar ${goal.name}`} title="Eliminar" onClick={onDelete} className={action}>
-          <Trash2 size={18} aria-hidden="true" />
-        </button>
-      </div>
     </Card>
   );
 }

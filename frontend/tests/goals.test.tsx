@@ -149,7 +149,7 @@ describe("pantalla de metas", () => {
   });
 
   // jsdom no pinta el anillo: se evalúan las reglas de index.css sobre el DOM real.
-  it.each(["Cerrar meta", "Dejarla abierta"])("el anillo de «%s» sobre la tarjeta lima usa el color del texto", (name) => {
+  it.each(["Cerrar meta", "Dejarla abierta"])("el anillo de «%s» sobre la tarjeta lima es negro en ambos temas", (name) => {
     show([limit("Antojos", -200)]);
     const button = screen.getByRole("button", { name });
     expect(button.closest(".bg-lime")).not.toBeNull();
@@ -159,7 +159,7 @@ describe("pantalla de metas", () => {
     const matching = rules
       .filter(([, scope]) => button.matches(`${scope} *`))
       .sort((a, b) => levels(a[1]) - levels(b[1]));
-    expect(matching.at(-1)?.[2]).toBe("--ink");
+    expect(matching.at(-1)?.[2]).toBe("--on-accent");
   });
 
   it("cerrar pide confirmación con su verbo y cierra en el servidor", async () => {
