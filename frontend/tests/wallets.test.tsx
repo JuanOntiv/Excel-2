@@ -171,8 +171,9 @@ describe("detalle de cartera", () => {
     expect(figure("Salió")).toHaveTextContent("$135");
     expect(figure("Entró")).toHaveTextContent("$0");
     expect(figure("Saldo del periodo")).toHaveTextContent("−$135");
-    expect(figure("Movimientos")).toHaveTextContent("1");
-    expect(figure("Mayor gasto")).toHaveTextContent("Taxi");
+    const summary = screen.getByRole("group", { name: "Resumen del periodo" });
+    expect(summary).toHaveTextContent("Movimientos1");
+    expect(summary).toHaveTextContent("Mayor gasto$135Taxi");
     expect(screen.queryByText("Cena")).not.toBeInTheDocument();
     expect(screen.getByText("Reembolso")).toBeInTheDocument();
     expect(await screen.findByText("Aún no hay reglas")).toBeInTheDocument();
