@@ -112,15 +112,15 @@ describe("lista de carteras", () => {
     expect(screen.getAllByRole("article")[0]).toBe(card("General"));
     expect(card("General")).toHaveTextContent("$10,000");
     expect(card("General")).toHaveTextContent("4 movimientos");
-    expect(card("General")).toHaveTextContent("Entró$9,500");
-    expect(card("General")).toHaveTextContent("Salió$500");
+    expect(card("General")).toHaveTextContent("Entró este mes$9,500");
+    expect(card("General")).toHaveTextContent("Salió este mes$500");
   });
 
   it("las carteras se calculan con wallet_ids", () => {
     show("/wallets");
     expect(card("Viaje")).toHaveTextContent("$865");
-    expect(card("Viaje")).toHaveTextContent("Entró$0");
-    expect(card("Viaje")).toHaveTextContent("Salió$135");
+    expect(card("Viaje")).toHaveTextContent("Entró este mes$0");
+    expect(card("Viaje")).toHaveTextContent("Salió este mes$135");
     expect(card("Viaje")).toHaveTextContent("2 movimientos");
   });
 

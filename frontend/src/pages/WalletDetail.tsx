@@ -29,6 +29,7 @@ import { useWallets } from "../hooks/useWallets";
 import { useTransactionsStore } from "../store/transactionsStore";
 import { useWalletsStore } from "../store/walletsStore";
 import { getPeriodRange, PERIOD_OPTIONS } from "../utils/date";
+import { walletDescription } from "../utils/wallet";
 import type { Period } from "../utils/date";
 import type { Wallet } from "../types";
 
@@ -114,7 +115,7 @@ function Detail({ wallet }: { wallet: Wallet }) {
       {backLink}
       <PageHeader
         title={wallet.name}
-        subtitle={wallet.description ?? undefined}
+        subtitle={walletDescription(wallet) ?? undefined}
         actions={
           <>
             <ExportMenu onExport={handleExport} />

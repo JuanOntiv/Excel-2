@@ -20,6 +20,7 @@ import { byPeriod, byWallet, summarize } from "../store/selectors";
 import { useTransactionsStore } from "../store/transactionsStore";
 import { useWalletsStore } from "../store/walletsStore";
 import { todayKey } from "../utils/date";
+import { walletDescription } from "../utils/wallet";
 import type { Transaction, Wallet } from "../types";
 
 interface WalletCardProps {
@@ -37,45 +38,54 @@ function WalletCard({ wallet, transactions, isLoading, onEdit, onDelete }: Walle
   const rows = transactions && (general ? transactions : byWallet(transactions, wallet.id));
   const balance = rows && summarize(upToDay(rows, todayKey())).balance;
   const month = rows && summarize(byPeriod(rows, monthRange(todayKey())));
+  const description = walletDescription(wallet);
   const quiet = general ? "text-white/75" : "text-muted";
   const action = `inline-flex min-h-11 min-w-11 items-center justify-center rounded-control ${
     general ? "text-white/75 hover:bg-white/10 hover:text-white" : "text-muted hover:bg-chip"
   }`;
 
   return (
-    <Card as="article" tone={general ? "hero" : "plain"} className={`flex flex-col gap-2 ${general ? "col-span-full" : ""}`}>
-      <Link to={`/wallets/${wallet.id}`} className="flex flex-1 flex-col gap-3 rounded-control">
-        <div>
-          <h2 className={`font-bold ${general ? "text-2xl" : "text-lg"}`}>{wallet.name}</h2>
-          {wallet.description && <p className={`text-sm ${quiet}`}>{wallet.description}</p>}
+    <Card as="article" tone={general ? "hero" : "plain"} className={`relative ${general ? "col-span-full" : ""}`}>
+      <Link
+        to={`/wallets/${wallet.id}`}
+        className={`flex flex-col gap-3 rounded-control ${general ? "lg:flex-row lg:items-end lg:justify-between lg:gap-8" : ""}`}
+      >
+        <div className="flex min-w-0 flex-1 flex-col gap-3">
+          {/* El margen deja sitio a los botones de la esquina. */}
+          <div>
+            <h2 className={`font-bold ${general ? "pr-12 text-2xl" : "pr-24 text-lg"}`}>{wallet.name}</h2>
+            {description && <p className={`text-sm ${quiet}`}>{description}</p>}
+          </div>
+          {balance === null
+            ? isLoading && <Skeleton label="Cargando saldo" className="h-20" />
+            : <BigFigure text={money(balance)} max={general ? "3.5rem" : "2.125rem"} />}
         </div>
-        {balance === null || !month || !rows ? (
-          isLoading && <Skeleton label="Cargando saldo" className="h-20" />
-        ) : (
-          <>
-            <BigFigure text={money(balance)} max={general ? "3.5rem" : "2.125rem"} />
-            <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-              <div className="flex gap-1.5">
-                <dt className={quiet}>Entró</dt>
-                <dd className="font-semibold">{money(month.total_income)}</dd>
-              </div>
-              <div className="flex gap-1.5">
-                <dt className={quiet}>Salió</dt>
-                <dd className="font-semibold">{money(month.total_expenses)}</dd>
-              </div>
-            </dl>
-            <p className={`text-sm ${quiet}`}>
-              {rows.length} {rows.length === 1 ? "movimiento" : "movimientos"}
-            </p>
-          </>
+        {month && rows && (
+          <dl className={`grid grid-cols-2 gap-x-4 gap-y-2 text-sm ${general ? "md:flex md:gap-x-10" : ""}`}>
+            <div>
+              <dt className={quiet}>Entró este mes</dt>
+              <dd className={`font-semibold ${general ? "md:text-xl" : ""}`}>{money(month.total_income)}</dd>
+            </div>
+            <div>
+              <dt className={quiet}>Salió este mes</dt>
+              <dd className={`font-semibold ${general ? "md:text-xl" : ""}`}>{money(month.total_expenses)}</dd>
+            </div>
+            <div className={general ? "" : "col-span-2"}>
+              <dt className={general ? `${quiet} max-md:sr-only` : "sr-only"}>Movimientos</dt>
+              <dd className={general ? "max-md:text-white/75 md:text-xl md:font-semibold" : quiet}>
+                {rows.length}
+                <span className={general ? "md:sr-only" : ""}> {rows.length === 1 ? "movimiento" : "movimientos"}</span>
+              </dd>
+            </div>
+          </dl>
         )}
       </Link>
-      <div className="flex justify-end gap-1">
-        <button type="button" aria-label={`Editar ${wallet.name}`} onClick={onEdit} className={action}>
+      <div className="absolute top-3 right-3 flex md:top-4 md:right-4">
+        <button type="button" aria-label={`Editar ${wallet.name}`} title="Editar" onClick={onEdit} className={action}>
           <Pencil size={18} aria-hidden="true" />
         </button>
         {!general && (
-          <button type="button" aria-label={`Eliminar ${wallet.name}`} onClick={onDelete} className={action}>
+          <button type="button" aria-label={`Eliminar ${wallet.name}`} title="Eliminar" onClick={onDelete} className={action}>
             <Trash2 size={18} aria-hidden="true" />
           </button>
         )}
