@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { GoalFormModal } from "../src/components/goals/GoalFormModal";
-import { RecurringTable } from "../src/components/recurring/RecurringTable";
+import { RecurringList } from "../src/components/recurring/RecurringList";
 import { TransactionFormModal } from "../src/components/transactions/TransactionFormModal";
 import type { GoalProgress, RecurringTransaction } from "../src/types";
 import { formatDateKey, getPeriodRange, parseDateOnly } from "../src/utils/date";
@@ -30,12 +30,12 @@ test("un movimiento nuevo propone la fecha local, no la de UTC", () => {
 test("la próxima ejecución se muestra en su mismo día", () => {
   const recurring: RecurringTransaction = {
     id: "r", user_id: "u", name: "Gimnasio", description: null, amount: 250, type: "expense",
-    frequency: "weekly", start_date: "2026-12-09", next_execution: "2026-12-23", last_executed: null,
+    frequency: "Weekly", start_date: "2026-12-09", next_execution: "2026-12-23", last_executed: null,
     status: "active", auto_execute: false, category_id: "c", is_active: true,
     created_at: "2026-12-09T00:00:00", updated_at: "2026-12-09T00:00:00",
   };
   render(
-    <RecurringTable items={[recurring]} categories={[]} onEdit={vi.fn()} onPause={vi.fn()}
+    <RecurringList items={[recurring]} categories={[]} onEdit={vi.fn()} onPause={vi.fn()}
       onResume={vi.fn()} onCancel={vi.fn()} onExecuteNow={vi.fn()} />,
   );
   expect(screen.getAllByText("23/12/2026").length).toBeGreaterThan(0);

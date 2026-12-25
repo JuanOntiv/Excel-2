@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { ColorPicker } from "./ColorPicker";
 import { clamp } from "../../utils/color";
@@ -17,6 +18,27 @@ export function ColorPickerButton({ value, onChange, size = 20, title = "Elegir 
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+
+  // El panel va en un portal: se le lleva el foco al abrir (ya posicionado) y
+  // vuelve al botón al salir con el teclado.
+  const isPlaced = open && pos !== null;
+  useEffect(() => {
+    if (isPlaced) panelRef.current?.querySelector("input")?.focus();
+  }, [isPlaced]);
+
+  function closeAndReturn() {
+    setOpen(false);
+    buttonRef.current?.focus();
+  }
+
+  function handlePanelKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key !== "Tab") return;
+    const items = panelRef.current!.querySelectorAll<HTMLElement>("input, button");
+    if (document.activeElement === items[e.shiftKey ? 0 : items.length - 1]) {
+      e.preventDefault();
+      closeAndReturn();
+    }
+  }
 
   // Posiciona el panel con `fixed` respecto al viewport (no al contenedor) y
   // en un portal a <body>, para que no lo recorten tablas/tarjetas con
@@ -60,8 +82,10 @@ export function ColorPickerButton({ value, onChange, size = 20, title = "Elegir 
       if (buttonRef.current?.contains(target) || panelRef.current?.contains(target)) return;
       setOpen(false);
     }
-    function handleEscape(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
+    function handleEscape(e: globalThis.KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      buttonRef.current?.focus();
     }
     document.addEventListener("mousedown", handleClickOutside);
     document.addEventListener("keydown", handleEscape);
@@ -78,14 +102,20 @@ export function ColorPickerButton({ value, onChange, size = 20, title = "Elegir 
         type="button"
         onClick={() => setOpen((v) => !v)}
         title={title}
-        className="rounded-full border border-line-light dark:border-line-dark shrink-0 cursor-pointer"
-        style={{ width: size, height: size, backgroundColor: value }}
-      />
+        aria-label={title}
+        aria-expanded={open}
+        className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-control hover:bg-chip"
+      >
+        <span className="rounded-full border border-line" style={{ width: size, height: size, backgroundColor: value }} />
+      </button>
       {open &&
         createPortal(
           <div
             ref={panelRef}
-            className="fixed z-50 rounded-xl border border-line-light dark:border-line-dark bg-surface-elevated-light dark:bg-surface-elevated-dark p-4 shadow-lg"
+            role="group"
+            aria-label={title}
+            onKeyDown={handlePanelKeyDown}
+            className="fixed z-50 rounded-card border border-line bg-card p-4 shadow-lg"
             style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, visibility: pos ? "visible" : "hidden" }}
           >
             <ColorPicker value={value} onChange={onChange} />

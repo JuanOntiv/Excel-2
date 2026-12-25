@@ -1,0 +1,68 @@
+import { useState } from "react";
+import type { FormEvent } from "react";
+import { ColorPicker } from "../common/ColorPicker";
+import { Button } from "../ui/Button";
+import { Dialog } from "../ui/Dialog";
+import { Field } from "../ui/Field";
+import { fieldClass } from "../ui/fieldClass";
+import { categoryColor } from "../../utils/categoryColor";
+import type { Category, CategoryType } from "../../types";
+
+interface Props {
+  category: Category | null;
+  onClose: () => void;
+  onSubmit: (name: string, type: CategoryType, color: string) => Promise<void>;
+}
+
+export function CategoryFormModal({ category, onClose, onSubmit }: Props) {
+  const [name, setName] = useState(category?.name ?? "");
+  const [type, setType] = useState<CategoryType>(category?.type ?? "expense");
+  const [color, setColor] = useState(categoryColor(category?.id ?? "new-category", category?.color));
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      await onSubmit(name, type, color);
+      onClose();
+    } catch {
+      setError("No se pudo guardar la categoría.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <Dialog title={category ? "Editar categoría" : "Nueva categoría"} onClose={onClose}>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <Field label="Nombre">
+          {(props) => <input {...props} required value={name} onChange={(e) => setName(e.target.value)} className={fieldClass} />}
+        </Field>
+        <Field label="Tipo">
+          {(props) => (
+            <select {...props} value={type} onChange={(e) => setType(e.target.value as CategoryType)} className={fieldClass}>
+              <option value="expense">Salió</option>
+              <option value="income">Entró</option>
+              <option value="both">Ambos</option>
+            </select>
+          )}
+        </Field>
+        {/* Dentro de la ventana el selector va a la vista: un panel flotante quedaría fuera del foco. */}
+        <fieldset className="flex flex-col items-center gap-2">
+          <legend className="mb-2 text-sm font-semibold text-ink">Color</legend>
+          <ColorPicker value={color} onChange={setColor} />
+        </fieldset>
+
+        {error && <p role="alert" className="text-sm font-semibold text-danger">{error}</p>}
+
+        <div className="mt-1 grid grid-cols-2 gap-3">
+          <Button variant="secondary" onClick={onClose}>Cancelar</Button>
+          <Button type="submit" disabled={isSubmitting}>{isSubmitting ? "Guardando..." : "Guardar"}</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

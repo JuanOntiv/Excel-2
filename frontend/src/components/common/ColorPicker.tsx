@@ -1,8 +1,10 @@
 import { useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { clamp, hexToRgb, hsvToRgb, isValidHex, normalizeHex, rgbToHex, rgbToHsv } from "../../utils/color";
+import { CATEGORY_PALETTE } from "../../utils/categoryPalette";
+import { fieldClass } from "../ui/fieldClass";
 
-const SWATCHES = ["#2563eb", "#2dd4bf", "#dc2626", "#a855f7", "#f59e0b", "#059669", "#ec4899", "#78716c"];
+const CHANNEL_NAMES = { r: "Rojo", g: "Verde", b: "Azul" };
 
 interface Props {
   value: string;
@@ -103,7 +105,7 @@ export function ColorPicker({ value, onChange }: Props) {
   const hueColor = rgbToHex(pureHue.r, pureHue.g, pureHue.b);
 
   return (
-    <div className="flex flex-col gap-3 w-56 text-ink-light dark:text-ink-dark">
+    <div className="flex flex-col gap-3 w-56 text-ink">
       <div
         ref={squareRef}
         onPointerDown={handleSquareDown}
@@ -133,7 +135,7 @@ export function ColorPicker({ value, onChange }: Props) {
 
       <div className="flex items-center gap-2">
         <span
-          className="w-8 h-8 rounded-lg border border-line-light dark:border-line-dark shrink-0"
+          className="w-8 h-8 rounded-lg border border-line shrink-0"
           style={{ backgroundColor: value }}
         />
         <input
@@ -141,36 +143,41 @@ export function ColorPicker({ value, onChange }: Props) {
           onChange={(e) => handleHexChange(e.target.value)}
           spellCheck={false}
           maxLength={7}
-          className="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-line-light dark:border-line-dark bg-transparent text-ink-light dark:text-ink-dark text-sm font-mono focus:outline-none focus:ring-2 focus:ring-accent"
+          aria-label="Color en hexadecimal"
+          className={`${fieldClass} flex-1 min-w-0 text-sm font-mono`}
         />
       </div>
 
       <div className="grid grid-cols-3 gap-2">
         {(["r", "g", "b"] as const).map((channel) => (
           <label key={channel} className="flex flex-col gap-1">
-            <span className="text-[11px] uppercase text-ink-muted-light dark:text-ink-muted-dark">{channel}</span>
+            <span className="text-xs uppercase text-muted">{channel}</span>
             <input
               type="number"
               min={0}
               max={255}
               value={rgb[channel]}
               onChange={(e) => handleRgbChange(channel, e.target.value)}
-              className="w-full px-2 py-1 rounded-lg border border-line-light dark:border-line-dark bg-transparent text-ink-light dark:text-ink-dark text-sm focus:outline-none focus:ring-2 focus:ring-accent"
+              aria-label={CHANNEL_NAMES[channel]}
+              className={`${fieldClass} text-sm`}
             />
           </label>
         ))}
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
-        {SWATCHES.map((c) => (
+      <div className="grid grid-cols-4 justify-items-center gap-1">
+        {CATEGORY_PALETTE.map((c) => (
           <button
             key={c}
             type="button"
             onClick={() => onChange(c)}
             title={c}
-            className="w-5 h-5 rounded-full border border-line-light dark:border-line-dark cursor-pointer"
-            style={{ backgroundColor: c }}
-          />
+            aria-label={`Color ${c}`}
+            aria-pressed={c === value}
+            className="grid h-11 w-11 place-items-center rounded-control hover:bg-chip aria-pressed:bg-chip"
+          >
+            <span className="h-6 w-6 rounded-full border border-line" style={{ backgroundColor: c }} />
+          </button>
         ))}
       </div>
     </div>
