@@ -10,6 +10,7 @@ import { MovementsTabs } from "../src/components/layout/MovementsTabs";
 import { Sidebar } from "../src/components/layout/Sidebar";
 import { NotificationBell } from "../src/components/notifications/NotificationBell";
 import { NewMovementProvider } from "../src/context/NewMovementContext";
+import { ConfirmProvider } from "../src/context/ConfirmContext";
 import { ToastProvider } from "../src/context/ToastContext";
 import { AuthContext } from "../src/context/AuthContextValue";
 import { NotificationContext } from "../src/context/NotificationContextValue";
@@ -19,16 +20,27 @@ import { useRecurringStore } from "../src/store/recurringStore";
 import { useTransactionsStore } from "../src/store/transactionsStore";
 import type { AppNotification, Transaction, User } from "../src/types";
 
-// Solo para las rutas de App: sin sesión real ni shell, y la vista de movimientos como texto.
+// Solo para las rutas de App: sin sesión real y con un shell que solo pone los proveedores que la página necesita.
 vi.mock("../src/routes/ProtectedRoute", () => ({ ProtectedRoute: ({ children }: { children: ReactNode }) => children }));
-vi.mock("../src/components/layout/AppShell", () => ({ AppShell: ({ children }: { children: ReactNode }) => children }));
-vi.mock("../src/components/transactions/TransactionsView", () => ({
-  TransactionsView: ({ type }: { type: string }) => <p>vista {type}</p>,
-}));
+vi.mock("../src/components/layout/AppShell", async () => {
+  const { NewMovementProvider } = await import("../src/context/NewMovementContext");
+  const { NotificationContext } = await import("../src/context/NotificationContextValue");
+  const none = { notifications: [], unreadCount: 0, isLoading: false, refresh: async () => {}, markRead: async () => {}, markAllRead: async () => {}, remove: async () => {} };
+  return {
+    AppShell: ({ children }: { children: ReactNode }) => (
+      <NotificationContext.Provider value={none}>
+        <NewMovementProvider>{children}</NewMovementProvider>
+      </NotificationContext.Provider>
+    ),
+  };
+});
 
 const user: User = { id: "u", name: "Ana", mail: "ana@example.com", is_active: true, is_admin: false, email_verified: true, created_at: "2026-01-01", updated_at: "2026-01-01" };
 const logout = vi.fn(async () => {});
 const toggleTheme = vi.fn();
+
+const marked = () =>
+  within(screen.getByRole("group", { name: "Tipo de movimiento" })).getByRole("button", { pressed: true }).textContent;
 
 function LocationProbe() {
   const { pathname, search } = useLocation();
@@ -41,7 +53,7 @@ function renderIn(ui: ReactNode, { path = "/dashboard", admin = false, notificat
       <AuthContext.Provider value={{ user: { ...user, is_admin: admin }, isLoading: false, login: vi.fn(), logout, refreshUser: vi.fn() }}>
         <NotificationContext.Provider value={{ notifications, unreadCount: notifications.filter((n) => !n.is_read).length, isLoading: false, refresh: vi.fn(), markRead: vi.fn(), markAllRead: vi.fn(), remove: vi.fn() }}>
           <MemoryRouter initialEntries={[path]}>
-            <ToastProvider><NewMovementProvider>{ui}</NewMovementProvider></ToastProvider>
+            <ToastProvider><ConfirmProvider><NewMovementProvider>{ui}</NewMovementProvider></ConfirmProvider></ToastProvider>
             <LocationProbe />
           </MemoryRouter>
         </NotificationContext.Provider>
@@ -63,24 +75,26 @@ afterEach(() => {
 
 describe("rutas de movimientos", () => {
   it.each([
-    ["/income", "income"],
-    ["/expenses", "expense"],
-  ])("%s redirige a /movements reemplazando el historial", async (from, type) => {
+    ["/income", "income", "Entró"],
+    ["/expenses", "expense", "Salió"],
+  ])("%s redirige a /movements reemplazando el historial", async (from, type, tab) => {
     window.history.pushState({}, "", from);
     const entries = window.history.length;
     render(<App />);
-    expect(await screen.findByText(`vista ${type}`)).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: "Tipo de movimiento" })).toBeInTheDocument();
+    expect(marked()).toBe(tab);
     expect(window.location.pathname + window.location.search).toBe(`/movements?type=${type}`);
     expect(window.history.length).toBe(entries);
   });
 
   it.each([
-    ["/movements", "expense"],
-    ["/movements?type=income", "income"],
-    ["/movements?type=otro", "expense"],
-  ])("%s muestra %s", (path, type) => {
+    ["/movements", "Todo"],
+    ["/movements?type=income", "Entró"],
+    ["/movements?type=expense", "Salió"],
+    ["/movements?type=otro", "Todo"],
+  ])("%s marca %s", (path, tab) => {
     renderIn(<Movements />, { path });
-    expect(screen.getByText(`vista ${type}`)).toBeInTheDocument();
+    expect(marked()).toBe(tab);
   });
 
   it("las pestañas de móvil llevan a Recurrentes y Categorías", async () => {

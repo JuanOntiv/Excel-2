@@ -22,7 +22,7 @@ import { WalletRulesPanel } from "../components/wallets/WalletRulesPanel";
 import { TimeBarChart } from "../components/charts/TimeBarChart";
 import { CategoryDonut } from "../components/charts/CategoryDonut";
 import { TransactionTable } from "../components/transactions/TransactionTable";
-import { TransactionFilters } from "../components/transactions/TransactionFilters";
+import { MovementFilters } from "../components/movements/MovementFilters";
 import { EMPTY_FILTERS, applyFilters } from "../components/transactions/transactionFilters";
 import type { TxFilters } from "../components/transactions/transactionFilters";
 import { SummaryCard } from "../components/dashboard/SummaryCard";
@@ -383,8 +383,8 @@ export default function WalletDetail() {
       ) : (
         <>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
-            <TimeBarChart transactions={incomeTransactions} color="#10b981" period={period} title="Ingresos" />
-            <TimeBarChart transactions={expenseTransactions} color="#b91c1c" period={period} title="Egresos" />
+            <TimeBarChart transactions={incomeTransactions} period={period} title="Ingresos" />
+            <TimeBarChart transactions={expenseTransactions} period={period} title="Egresos" />
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
@@ -392,7 +392,7 @@ export default function WalletDetail() {
             <CategoryDonut transactions={expenseTransactions} categories={categories} title="Egresos por categoría" />
           </div>
 
-          <TransactionFilters
+          <MovementFilters
             filters={filters}
             onChange={setFilters}
             categories={categoryOptions}

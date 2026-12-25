@@ -61,8 +61,10 @@ export function TransactionFormModal({ initialType, categories, wallets, default
   const categoryId = isListed || isLoadingOwn ? selectedCategoryId : isGone ? "" : options[0]?.id ?? "";
   // La cartera General contiene todo y no se asigna a mano.
   const assignableWallets = wallets.filter((w) => !w.is_default);
-  // Con las carteras cargadas (siempre existe General), una que ya no está se descarta.
-  const selectedWalletId = wallets.length > 0 && !assignableWallets.some((w) => w.id === walletId) ? "" : walletId;
+  // Solo una lista del servidor (siempre trae General) permite descartar una cartera
+  // que ya no está; tras una carga fallida la lista puede estar incompleta.
+  const hasServerList = wallets.some((w) => w.is_default);
+  const selectedWalletId = hasServerList && !assignableWallets.some((w) => w.id === walletId) ? "" : walletId;
 
   function close() {
     // Mientras guarda no se cierra: si falla, los datos deben seguir aquí.

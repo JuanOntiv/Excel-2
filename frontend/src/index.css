@@ -77,6 +77,8 @@
   --field: #868b94;
   --on-accent: #17191c;
   --chart: #6a1828;
+  --series-in: #17191c;
+  --series-out: #6a1828;
   --card-radius: 1.625rem; /* 26px en móvil */
 }
 
@@ -104,6 +106,8 @@
   --field: #7a808a;
   --on-accent: #17191c;
   --chart: #c4ee3d;
+  --series-in: #c4ee3d;
+  --series-out: #d5d8da;
 }
 
 @theme inline {

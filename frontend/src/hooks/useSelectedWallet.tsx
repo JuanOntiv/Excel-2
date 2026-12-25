@@ -3,12 +3,10 @@ import { useState, useCallback } from "react";
 const STORAGE_KEY = "transactionsWalletId";
 
 /**
- * Cartera activa en las vistas de Ingresos/Egresos.
+ * Cartera activa en Movimientos.
  *
  * Se guarda en localStorage (mismo patrón que ThemeContext) para que la
- * selección sobreviva tanto al cambiar entre Ingresos y Egresos como al
- * recargar la página. No hace falta contexto ni store: las dos vistas son
- * rutas distintas, así que nunca están montadas a la vez.
+ * selección sobreviva al salir de la pantalla y al recargar la página.
  *
  * null = "Todas": no se manda wallet_id y el backend devuelve todo, que es
  * justo el comportamiento de la cartera default (implícita).

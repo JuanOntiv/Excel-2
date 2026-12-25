@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { formatCurrency, formatDateKey, formatDateOnly, parseDateOnly } from "../../utils/date";
+import { formatDayLabel, formatSignedCurrency } from "../../utils/date";
 import { CategoryMark } from "../categories/CategoryMark";
 import { Card } from "../ui/Card";
 import type { Category, Transaction } from "../../types";
@@ -9,15 +9,6 @@ interface LatestMovementsProps {
   categories: Category[];
   today: string;
   className?: string;
-}
-
-function dayLabel(date: string, today: string): string {
-  const yesterday = parseDateOnly(today);
-  yesterday.setDate(yesterday.getDate() - 1);
-  if (date.slice(0, 10) === today) return "Hoy";
-  if (date.slice(0, 10) === formatDateKey(yesterday)) return "Ayer";
-  const sameYear = date.slice(0, 4) === today.slice(0, 4);
-  return formatDateOnly(date, { day: "numeric", month: "long", year: sameYear ? undefined : "numeric" });
 }
 
 export function LatestMovements({ transactions, categories, today, className = "" }: LatestMovementsProps) {
@@ -39,11 +30,11 @@ export function LatestMovements({ transactions, categories, today, className = "
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">{t.name}</p>
                 <p className="text-xs text-muted">
-                  {dayLabel(t.date, today)}, {category?.name.toLowerCase() ?? (income ? "ingreso" : "gasto")}
+                  {formatDayLabel(t.date, today)}, {category?.name.toLowerCase() ?? (income ? "ingreso" : "gasto")}
                 </p>
               </div>
               <span className={`font-semibold whitespace-nowrap ${income ? "text-income" : ""}`}>
-                {(income ? "+" : "−") + formatCurrency(t.amount)}
+                {formatSignedCurrency(t.amount, t.type)}
               </span>
             </li>
           );

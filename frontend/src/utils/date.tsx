@@ -20,6 +20,22 @@ export function formatDateOnly(value: string, options?: Intl.DateTimeFormatOptio
   return parseDateOnly(value).toLocaleDateString("es-MX", options);
 }
 
+/** "Hoy", "Ayer" o la fecha; el año solo si no es el actual. */
+export function formatDayLabel(value: string, today: string): string {
+  const date = value.slice(0, 10);
+  const yesterday = parseDateOnly(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (date === today) return "Hoy";
+  if (date === formatDateKey(yesterday)) return "Ayer";
+  const sameYear = date.slice(0, 4) === today.slice(0, 4);
+  return formatDateOnly(date, { day: "numeric", month: "long", year: sameYear ? undefined : "numeric" });
+}
+
+/** Monto de un movimiento con signo: +$1.00 si entró, −$1.00 si salió. */
+export function formatSignedCurrency(amount: number, type: "income" | "expense"): string {
+  return (type === "income" ? "+" : "−") + formatCurrency(amount);
+}
+
 // ---------------------------------------------------------------------------
 // Periodos seleccionables en las vistas de Ingresos/Egresos.
 // ---------------------------------------------------------------------------

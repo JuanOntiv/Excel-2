@@ -40,3 +40,7 @@ export function applyFilters(transactions: Transaction[], f: TxFilters): Transac
   });
 }
 
+
+export function activeFilterCount(f: TxFilters): number {
+  return Object.values(f).filter(Boolean).length;
+}

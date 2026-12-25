@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import MockAdapter from "axios-mock-adapter";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "../src/api/client";
-import { TransactionsView } from "../src/components/transactions/TransactionsView";
 import { useCategoriesStore } from "../src/store/categoriesStore";
 import { useWalletsStore } from "../src/store/walletsStore";
 import { TransactionFormModal } from "../src/components/transactions/TransactionFormModal";
@@ -16,9 +15,6 @@ import type { Category, Transaction, TransactionType, Wallet } from "../src/type
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("../src/context/ToastContextValue", () => ({ useToast: () => ({ toast }) }));
 vi.mock("../src/context/ConfirmContextValue", () => ({ useConfirm: () => vi.fn() }));
-vi.mock("../src/components/notifications/NotificationBell", () => ({ NotificationBell: () => null }));
-vi.mock("../src/components/charts/TimeBarChart", () => ({ TimeBarChart: () => null }));
-vi.mock("../src/components/charts/CategoryDonut", () => ({ CategoryDonut: () => null }));
 
 const category: Category = { id: "cat", user_id: null, name: "Comida", type: "expense", is_active: true, is_hidden: false, color: null, created_at: "2026-01-01", updated_at: "2026-01-01" };
 const wallet: Wallet = { id: "wallet", user_id: "user", name: "Viaje", description: null, is_default: false, is_active: true, created_at: "2026-01-01", updated_at: "2026-01-01" };
@@ -109,30 +105,6 @@ describe("formulario de transacciones", () => {
     expect(useTransactionsStore.getState().items).toEqual([transaction]);
   });
 });
-
-it("abre creación y edición desde la vista compartida y actualiza el historial", async () => {
-  useCategoriesStore.setState({ items: [category], status: "ready" });
-  useWalletsStore.setState({ items: [wallet], status: "ready" });
-  useTransactionsStore.setState({ items: [], status: "ready" });
-  mock.onPost("/transactions/").reply(201, transaction);
-  mock.onPatch("/transactions/tx").reply(200, { ...transaction, name: "Compra corregida" });
-  render(<NewMovementProvider><TransactionsView type="expense" /></NewMovementProvider>);
-  const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Nuevo movimiento" }));
-  await user.type(fields().name, "Compra");
-  await user.type(fields().amount, "100");
-  await user.click(screen.getByRole("button", { name: "Guardar" }));
-  expect((await screen.findAllByText("Compra")).length).toBeGreaterThan(0);
-  const row = screen.getAllByText("Compra")[0].closest("tr")!;
-  const edit = row.querySelector("svg.lucide-pencil")!.closest("button")!;
-  await user.click(edit);
-  await user.clear(fields().name);
-  await user.type(fields().name, "Compra corregida");
-  await user.click(screen.getByRole("button", { name: "Guardar" }));
-  expect((await screen.findAllByText("Compra corregida")).length).toBeGreaterThan(0);
-  expect(mock.history.post).toHaveLength(1);
-  expect(mock.history.patch).toHaveLength(1);
- });
 
 const salary: Category = { ...category, id: "pay", name: "Nómina", type: "income" };
 
@@ -255,6 +227,16 @@ describe("nuevo movimiento desde cualquier pantalla", () => {
     await user.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(mock.history.patch).toHaveLength(1));
     expect(JSON.parse(mock.history.patch[0].data)).toHaveProperty("wallet_id", null);
+  });
+
+  it("con una lista de carteras incompleta no quita la cartera manual", async () => {
+    mock.onPatch("/transactions/tx").reply(200, transaction);
+    const user = renderProvider();
+    useWalletsStore.setState({ items: [{ ...wallet, id: "new", name: "Recién creada" }], status: "error" });
+    await user.click(screen.getByRole("button", { name: "abrir edición" }));
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(mock.history.patch).toHaveLength(1));
+    expect(JSON.parse(mock.history.patch[0].data)).toHaveProperty("wallet_id", "wallet");
   });
 
   it("mientras cargan las carteras y categorías conserva las del movimiento", async () => {
