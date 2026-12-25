@@ -24,4 +24,13 @@ describe("gráficas", () => {
     expect(screen.getByText("Entró")).toBeInTheDocument();
     expect(screen.getByText("Salió")).toBeInTheDocument();
   });
+
+  it("la gráfica tiene un nombre que resume sus datos", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 0, 3));
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    render(<TimeBarChart compare title="Entró y salió" period="week" transactions={[movement("a", 10)]} />);
+    expect(screen.getByRole("figure", { name: "Gráfica de barras. Entró y salió · Por día: entró $0.00, salió $10.00" })).toBeInTheDocument();
+    vi.useRealTimers();
+  });
 });

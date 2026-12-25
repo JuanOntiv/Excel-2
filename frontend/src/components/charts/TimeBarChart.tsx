@@ -1,6 +1,6 @@
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { ChartTooltip } from "./ChartTooltip";
-import { formatDateKey, getPeriodRange, parseDateOnly } from "../../utils/date";
+import { formatCurrency, formatDateKey, getPeriodRange, parseDateOnly } from "../../utils/date";
 import type { Transaction } from "../../types";
 import type { Period } from "../../utils/date";
 import { Card } from "../ui/Card";
@@ -147,6 +147,13 @@ const SERIES = [
   { key: "expense", name: "Salió", color: "var(--series-out)" },
 ];
 
+/** Lo que dice la gráfica, para quien no la ve. */
+function describeChart(heading: string, data: Bucket[], compare: boolean): string {
+  const sum = (key: keyof Totals) => formatCurrency(data.reduce((s, b) => s + b[key], 0));
+  const totals = compare ? `entró ${sum("income")}, salió ${sum("expense")}` : `total ${sum("total")}`;
+  return `Gráfica de barras. ${heading}: ${totals}`;
+}
+
 export function TimeBarChart({ transactions, period, title, compare = false }: Props) {
   const { buckets: data, granularity } = buildBuckets(transactions, period);
   // Semana/mes siempre caben sin scroll salvo un historial extremadamente
@@ -173,7 +180,8 @@ export function TimeBarChart({ transactions, period, title, compare = false }: P
       {transactions.length === 0 ? (
         <p className="text-sm text-muted">Sin movimientos en este periodo.</p>
       ) : (
-        <div className={needsScroll ? "overflow-x-auto" : ""}>
+        // figure y no img: así no se oculta la navegación con teclado de la gráfica.
+        <div role="figure" aria-label={describeChart(heading, data, compare)} className={needsScroll ? "overflow-x-auto" : ""}>
           <div style={needsScroll ? { width: chartWidth, minWidth: "100%" } : undefined}>
             <ResponsiveContainer width="100%" height={260}>
               <BarChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }} barGap={2}>

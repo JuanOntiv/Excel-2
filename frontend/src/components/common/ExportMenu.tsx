@@ -42,7 +42,7 @@ export function ExportMenu({ onExport }: { onExport: (format: Format) => Promise
       <Button
         variant="secondary"
         icon={<Download size={18} />}
-        aria-label="Descargar"
+        aria-label={busy ? "Descargando..." : "Descargar"}
         aria-expanded={open}
         disabled={busy}
         onClick={() => setOpen((o) => !o)}

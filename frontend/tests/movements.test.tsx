@@ -165,6 +165,19 @@ describe("movimientos", () => {
     expect(exportTransactions).toHaveBeenCalledWith({ format: "xlsx", type: "expense", start_date: "2026-11-24", end_date: "2026-12-24", category_id: "food", wallet_id: "trip" });
   });
 
+  it("las filas no meten párrafos dentro del botón", () => {
+    show();
+    expect(within(history()).getByRole("button", { name: /Taxi/ }).querySelector("p")).toBeNull();
+  });
+
+  it("mientras descarga el botón lo anuncia", async () => {
+    vi.mocked(exportTransactions).mockReturnValueOnce(new Promise(() => {}));
+    const user = show();
+    await user.click(screen.getByRole("button", { name: "Descargar" }));
+    await user.click(screen.getByRole("button", { name: "CSV" }));
+    expect(screen.getByRole("button", { name: "Descargando..." })).toBeDisabled();
+  });
+
   it("eliminar pide confirmación y cancelar no elimina", async () => {
     const remove = vi.fn().mockResolvedValue(undefined);
     useTransactionsStore.setState({ remove });
@@ -220,7 +233,7 @@ describe("movimientos", () => {
     await user.clear(screen.getByLabelText("Concepto"));
     await user.type(screen.getByLabelText("Concepto"), "Compra corregida");
     await user.click(screen.getByRole("button", { name: "Guardar" }));
-    expect(await within(history()).findByText("Compra corregida", { selector: "p" })).toBeInTheDocument();
+    expect(await within(history()).findByText("Compra corregida", { selector: "span" })).toBeInTheDocument();
     expect(mock.history.post).toHaveLength(1);
     expect(mock.history.patch).toHaveLength(1);
   });

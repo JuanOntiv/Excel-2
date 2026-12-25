@@ -55,7 +55,8 @@ export function MovementList({ transactions, categories, onEdit, onDelete }: Mov
                     {/* Si el monto no deja sitio al concepto, pasa al renglón de abajo. */}
                     <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
                       <span className="min-w-32 flex-1">
-                        <p className="line-clamp-2 font-semibold">{t.name}</p>
+                        {/* line-clamp ya hace del span un bloque. */}
+                        <span className="line-clamp-2 font-semibold">{t.name}</span>
                         <span className="line-clamp-1 text-xs text-muted">{category?.name ?? "Sin categoría"}</span>
                       </span>
                       <span className={`ml-auto font-semibold whitespace-nowrap ${t.type === "income" ? "text-income" : ""}`}>
