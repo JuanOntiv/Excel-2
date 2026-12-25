@@ -74,7 +74,7 @@ Reglas de uso:
 - **Letra:** Plus Jakarta Sans en toda la app, de 400 a 800. Sustituye a las cuatro familias actuales.
 - **Formas:** tarjetas con radio de 28 px (26 en móvil), botones de 16, fichas de 12. Sin borde ni sombra; las separa el fondo. Los paneles flotantes sí llevan sombra.
 - **Espacios:** 16 px entre tarjetas (12 en móvil) y 24 px dentro (20 en móvil).
-- **Logo:** tres barras ascendentes, dos blancas y una lima, en un cuadro negro (`#2a2e34` en oscuro). Se dibuja como SVG, y el icono de la pestaña usa el mismo dibujo.
+- **Logo:** tres pilas de monedas que crecen (vino, dorado y lima), en un cuadro negro (`#2a2e34` en oscuro). Se dibuja como SVG, y el icono de la pestaña usa el mismo dibujo.
 - **Nombre:** en el logotipo se escribe «finsy». En textos y en la pestaña, «Finsy». Hoy es «FINSY».
 
 ### Voz
@@ -213,7 +213,7 @@ En móvil es una hoja inferior y en escritorio una ventana. Si falla el guardado
 
 ### 4.9 Entrar y crear cuenta
 
-Incluye entrar, crear cuenta, reenviar enlace, completar registro y recuperar cuenta. En escritorio, el formulario va a la izquierda y una tarjeta negra con las barras de la marca a la derecha. En móvil solo queda el formulario.
+Incluye entrar, crear cuenta, reenviar enlace, completar registro y recuperar cuenta. En escritorio, el formulario va a la izquierda y una tarjeta negra con las monedas de la marca a la derecha. En móvil solo queda el formulario.
 
 Cambia la apariencia, no el funcionamiento: se conservan la verificación de seguridad, los avisos de sesión, los límites de intentos y los requisitos de contraseña.
 

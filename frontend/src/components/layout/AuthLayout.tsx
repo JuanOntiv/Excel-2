@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { APP_NAME } from "../../brand";
-import { Logo, Wordmark } from "../brand/Logo";
+import { Logo, LogoArt, Wordmark } from "../brand/Logo";
 import { ThemeToggle } from "../common/ThemeToggle";
 import { Card } from "../ui/Card";
 
@@ -26,11 +26,7 @@ export function AuthLayout({ title, children }: { title: string; children: React
       </div>
 
       <aside aria-hidden="true" className="m-4 hidden flex-col justify-end gap-10 rounded-card bg-hero p-10 text-white md:flex">
-        <svg viewBox="0 0 300 220" className="w-full max-w-md self-center">
-          <rect x="20" y="130" width="70" height="90" rx="18" fill="#ffffff" />
-          <rect x="115" y="70" width="70" height="150" rx="18" fill="#ffffff" />
-          <rect x="210" y="0" width="70" height="220" rx="18" className="fill-lime" />
-        </svg>
+        <LogoArt className="w-full max-w-md self-center" />
         <p className="text-4xl font-extrabold tracking-tight">Tu dinero, a tu ritmo</p>
       </aside>
     </div>

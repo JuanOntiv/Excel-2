@@ -68,7 +68,7 @@ A full-stack personal finance manager. Success criteria: a deployed, production-
 17. **Branding: the name lives in `src/brand.ts`, the logo is an inline SVG drawn twice. Added 2026-08-02, redesigned 2026-12-25.** The app name used to be a `const APP_NAME` copy-pasted into Sidebar, Landing, Login and Register, plus a hardcoded `<title>` in `index.html` — five places to edit for a rename.
     - **`src/brand.ts` holds `APP_NAME` and nothing else, and must stay free of imports.** It is loaded by `vite.config.ts`, which runs in Node outside the app bundle: a single `import` of React, a `.png`, or anything browser-specific breaks the Vite config, not just a component.
     - **The `<title>` is injected at build time**, not set from React. `index.html` contains the literal `%APP_NAME%` and `brandHtmlPlugin` in `vite.config.ts` substitutes it via `transformIndexHtml` (which runs in dev *and* build). Chosen over `document.title` so the name is in the served HTML — no flash of a stale title, and crawlers/link previews that never execute the bundle still see it. Don't "simplify" this into a `useEffect`.
-    - **`src/components/brand/Logo.tsx` exposes `<Logo>` (three rising bars, inline SVG) and `<Wordmark>` (the name in lowercase).** There is no image file. `public/favicon.svg` repeats the same drawing by hand, so a change to one must be copied to the other.
+    - **`src/components/brand/Logo.tsx` exposes `<Logo>` (three growing coin stacks, inline SVG, for small sizes), `<LogoArt>` (the detailed version, decorative, for large `bg-hero` surfaces) and `<Wordmark>` (the name in lowercase).** There is no image file. `public/favicon.svg` repeats the `<Logo>` drawing by hand, so a change to one must be copied to the other.
     - **One font family for everything: Plus Jakarta Sans**, via the Google Fonts `<link>` in `index.html`. `--font-display` and `--font-brand` remain as aliases of `--font-sans`.
 
 18. **Rate limiting: hay DOS sistemas y no se mezclan.** `app/utils/rate_limit.py` (`RateLimiter`) modela **backoff por fallos consecutivos** y solo lo usa el login. `app/utils/quota.py` (`QuotaLimiter`) cuenta **peticiones en una ventana deslizante** y es lo que usan las cuotas de escritura. Fusionarlos rompería `register_failure`/`reset` y sus tests.
@@ -200,7 +200,7 @@ src/
 │   ├── wallets/            # WalletFormModal, WalletRuleFormModal, WalletRulesPanel, WalletSummary, describeRule.ts
 │   ├── goals/              # GoalItem, GoalFormModal, goalView.ts (state and caption, shared with the home card)
 │   ├── admin/              # AccountRecoveryModal
-│   ├── brand/              # Logo.tsx (<Logo> = the SVG, <Wordmark> = the app name). See gotcha #17.
+│   ├── brand/              # Logo.tsx (<Logo> = the SVG, <LogoArt> = detailed version, <Wordmark> = the app name). See gotcha #17.
 │   └── CaptchaWidget.tsx   # Turnstile por <script> + render explícito, sin dependencia npm. Sin site key devuelve null (dev/CI).
 ├── pages/                  # One per route; most are thin wrappers around the components above. Includes
 │                             Admin.tsx (behind AdminRoute), Goals.tsx, Register.tsx (also serves

@@ -1,5 +1,6 @@
 import type { Spendable } from "../../store/monthSelectors";
 import { formatCurrencyShort } from "../../utils/date";
+import { LogoArt } from "../brand/Logo";
 import { Card } from "../ui/Card";
 import { BigFigure } from "./BigFigure";
 
@@ -15,17 +16,8 @@ export function SpendableCard({ spendable, hasPayments, className = "" }: Spenda
 
   return (
     <Card tone="hero" className={`relative flex flex-col overflow-hidden ${className}`}>
-      {/* Las barras de la marca, solo de adorno. */}
-      <svg
-        viewBox="0 0 100 100"
-        aria-hidden="true"
-        className="absolute right-5 bottom-0 w-21 md:w-[min(30%,11.875rem)]"
-      >
-        <rect x="4" y="62" width="17" height="38" rx="4" className="fill-[#2b2f34] dark:fill-[#363b42]" />
-        <rect x="28" y="44" width="17" height="56" rx="4" className="fill-gold" />
-        <rect x="52" y="24" width="17" height="76" rx="4" fill="#741c2d" />
-        <rect x="76" y="2" width="17" height="98" rx="4" className="fill-lime" />
-      </svg>
+      {/* Las monedas de la marca, solo de adorno. */}
+      <LogoArt className="absolute right-4 bottom-3 w-21 md:w-[min(30%,11.875rem)]" />
 
       <div className="relative flex min-h-[15.5rem] flex-1 flex-col">
         <h2 className="text-[1.3125rem] leading-tight font-bold">Puedes gastar</h2>
