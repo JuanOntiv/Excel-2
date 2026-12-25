@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MockAdapter from "axios-mock-adapter";
 import { MemoryRouter } from "react-router-dom";
@@ -29,7 +29,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.useRealTimers();
   mock.restore();
   vi.clearAllMocks();
   useCategoriesStore.getState().reset();
@@ -97,28 +96,16 @@ describe("pantalla de categorías", () => {
     expect(section("De Finsy").querySelector("li svg.lucide-utensils")).not.toBeNull();
   });
 
-  it("el color se guarda 400 ms después del último cambio", async () => {
+  it("en una de Finsy el color se cambia desde su icono, con vista previa", async () => {
     mock.onPatch("/categories/Salud/preferences").reply(200, {});
     const user = show([category("Salud")]);
-    await user.click(screen.getByRole("button", { name: "Cambiar color de Salud" }));
-    vi.useFakeTimers();
-    fireEvent.click(screen.getByRole("button", { name: "Color #2563eb" }));
-    fireEvent.click(screen.getByRole("button", { name: "Color #0f766e" }));
-    await act(() => vi.advanceTimersByTimeAsync(399));
+    await user.click(screen.getByRole("button", { name: "Cambiar icono y color de Salud" }));
+    await user.click(screen.getByRole("button", { name: "Color #0f766e" }));
+    expect(screen.getByTestId("vista-previa").firstChild).toHaveStyle({ backgroundColor: "#0f766e" });
     expect(mock.history.patch).toHaveLength(0);
-    await act(() => vi.advanceTimersByTimeAsync(1));
-    expect(mock.history.patch).toHaveLength(1);
-    expect(JSON.parse(mock.history.patch[0].data)).toEqual({ color: "#0f766e" });
-  });
-
-  it("Escape cierra el selector y devuelve el foco", async () => {
-    const user = show([category("Salud")]);
-    const trigger = screen.getByRole("button", { name: "Cambiar color de Salud" });
-    await user.click(trigger);
-    expect(screen.getByLabelText("Color en hexadecimal")).toHaveFocus();
-    await user.keyboard("{Escape}");
-    expect(screen.queryByLabelText("Color en hexadecimal")).not.toBeInTheDocument();
-    expect(trigger).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(mock.history.patch).toHaveLength(1));
+    expect(JSON.parse(mock.history.patch[0].data)).toEqual({ icon: null, color: "#0f766e" });
   });
 
   it("crea una categoría con su color", async () => {
@@ -165,7 +152,7 @@ describe("pantalla de categorías", () => {
   it("en una de Finsy el icono se cambia y se puede volver al de siempre", async () => {
     mock.onPatch("/categories/Comida/preferences").reply(200, {});
     const user = show([category("Comida")]);
-    const mark = () => screen.getByRole("button", { name: "Cambiar icono de Comida" });
+    const mark = () => screen.getByRole("button", { name: "Cambiar icono y color de Comida" });
     await user.click(mark());
     // Enfocar el buscador abriría el teclado en el teléfono.
     expect(screen.getByRole("searchbox", { name: "Buscar icono" })).not.toHaveFocus();

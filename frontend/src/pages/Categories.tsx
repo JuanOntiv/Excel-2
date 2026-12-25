@@ -1,9 +1,8 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Eye, EyeOff, Pencil, Plus, Tag, Trash2 } from "lucide-react";
 import { CategoryFormModal } from "../components/categories/CategoryFormModal";
 import { CategoryMark } from "../components/categories/CategoryMark";
 import { IconDialog } from "../components/categories/IconDialog";
-import { ColorPickerButton } from "../components/common/ColorPickerButton";
 import { MovementsTabs } from "../components/layout/MovementsTabs";
 import { NotificationBell } from "../components/notifications/NotificationBell";
 import { Button } from "../components/ui/Button";
@@ -38,10 +37,8 @@ export default function Categories() {
   const [showHidden, setShowHidden] = useState(false);
   // null: cerrado. { category: null }: nueva.
   const [form, setForm] = useState<{ category: Category | null } | null>(null);
-  // Las de Finsy no se editan: su icono se elige en una ventana aparte.
+  // Las de Finsy no se editan: su icono y su color se eligen en una ventana aparte.
   const [iconFor, setIconFor] = useState<Category | null>(null);
-  // Espera por categoría para no guardar en cada paso al arrastrar el selector.
-  const colorTimers = useRef<Record<string, number>>({});
 
   async function handleSubmit(name: string, type: CategoryType, color: string, icon: string | null) {
     const store = useCategoriesStore.getState();
@@ -66,20 +63,6 @@ export default function Categories() {
     } catch {
       toast.error("No se pudo cambiar la visibilidad de la categoría.");
     }
-  }
-
-  function handleColorChange(c: Category, color: string) {
-    // El punto cambia al momento; el guardado espera.
-    useCategoriesStore.setState((s) => ({
-      items: s.items.map((x) => (x.id === c.id ? { ...x, color } : x)),
-    }));
-    window.clearTimeout(colorTimers.current[c.id]);
-    colorTimers.current[c.id] = window.setTimeout(() => {
-      useCategoriesStore
-        .getState()
-        .setPreference(c.id, { color })
-        .catch(() => useCategoriesStore.getState().refresh());
-    }, 400);
   }
 
   async function handleDelete(c: Category) {
@@ -108,19 +91,19 @@ export default function Categories() {
         {items.length === 0 ? (
           <EmptyState title={own ? "Aún no tienes categorías propias" : "No hay categorías a la vista"} />
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="grid grid-cols-1 gap-x-10 lg:grid-cols-2">
             {items.map((c) => (
-              <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+              <li key={c.id} className="flex items-center gap-x-3 border-t border-line py-2">
                 <button
                   type="button"
-                  aria-label={`Cambiar icono de ${c.name}`}
-                  title="Cambiar icono"
+                  aria-label={`Cambiar icono y color de ${c.name}`}
+                  title="Cambiar icono y color"
                   onClick={() => (own ? setForm({ category: c }) : setIconFor(c))}
                   className="shrink-0 rounded-chip hover:opacity-85"
                 >
                   <CategoryMark category={c} />
                 </button>
-                <div className="min-w-0 flex-1 basis-32">
+                <div className="min-w-0 flex-1">
                   <p className="font-semibold">{c.name}</p>
                   <span className="text-sm text-muted">
                     {TYPE_LABELS[c.type]}
@@ -128,14 +111,10 @@ export default function Categories() {
                   </span>
                 </div>
                 <div className="ml-auto flex">
-                  <ColorPickerButton
-                    value={categoryColor(c)}
-                    onChange={(color) => handleColorChange(c, color)}
-                    title={`Cambiar color de ${c.name}`}
-                  />
+                  {/* En móvil se edita desde el icono: el lápiz le quitaría sitio al nombre. */}
                   {own && (
                     <>
-                      <button type="button" aria-label={`Editar ${c.name}`} title="Editar" onClick={() => setForm({ category: c })} className={ACTION}>
+                      <button type="button" aria-label={`Editar ${c.name}`} title="Editar" onClick={() => setForm({ category: c })} className={`${ACTION} max-md:hidden`}>
                         <Pencil size={18} aria-hidden="true" />
                       </button>
                       <button type="button" aria-label={`Eliminar ${c.name}`} title="Eliminar" onClick={() => handleDelete(c)} className={ACTION}>
@@ -194,7 +173,7 @@ export default function Categories() {
       ) : status !== "ready" && categories.length === 0 ? (
         <Skeleton label="Cargando categorías" className="h-64 rounded-card" />
       ) : (
-        <div className="grid grid-cols-1 items-start gap-3 md:gap-4 xl:grid-cols-2">
+        <div className="flex flex-col gap-3 md:gap-4">
           {group("Tuyas", true)}
           {group("De Finsy", false)}
         </div>
