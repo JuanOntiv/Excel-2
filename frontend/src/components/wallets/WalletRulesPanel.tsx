@@ -1,85 +1,65 @@
 import { useState, useEffect, useCallback } from "react";
-import { Plus, Pencil, Trash2, X } from "lucide-react";
+import { Plus, Pencil, Trash2 } from "lucide-react";
 import { listWalletRules, createWalletRule, updateWalletRule, deleteWalletRule } from "../../api/walletRules";
 import type { WalletRulePayload } from "../../api/walletRules";
 import { useCategories } from "../../hooks/useCategories";
 import { useTransactionsStore } from "../../store/transactionsStore";
 import { WalletRuleFormModal } from "./WalletRuleFormModal";
+import { describeRule } from "./describeRule";
 import { useConfirm } from "../../context/ConfirmContextValue";
 import { useToast } from "../../context/ToastContextValue";
-import type { Wallet, WalletRule, Category } from "../../types";
+import type { Wallet, WalletRule } from "../../types";
+import { Button } from "../ui/Button";
+import { Card } from "../ui/Card";
+import { ErrorState } from "../ui/ErrorState";
+import { Skeleton } from "../ui/Skeleton";
 
-const ruleTypeLabels: Record<string, string> = {
-  Category: "Categoría",
-  TransactionType: "Tipo de transacción",
-  Keyword: "Palabra clave",
-  DateRange: "Rango de fechas",
-  AmountRange: "Rango de monto",
-};
+const iconButton =
+  "inline-flex min-h-11 min-w-11 items-center justify-center rounded-control text-muted hover:bg-chip";
 
-function describeRule(rule: WalletRule, categories: Category[]): string {
-  switch (rule.rule_type) {
-    case "Category":
-      return categories.find((c) => c.id === rule.category_id)?.name ?? "Categoría desconocida";
-    case "TransactionType":
-      return rule.transaction_type === "income" ? "Ingresos" : "Egresos";
-    case "Keyword":
-      return `Contiene "${rule.keyword}"`;
-    case "DateRange":
-      return `${rule.date_from} → ${rule.date_to}`;
-    case "AmountRange":
-      return `${rule.amount_from} — ${rule.amount_to}`;
-    default:
-      return "";
-  }
-}
-
-export function WalletRulesPanel({ wallet, onClose }: { wallet: Wallet; onClose?: () => void }) {
+export function WalletRulesPanel({ wallet }: { wallet: Wallet }) {
   const { toast } = useToast();
   const confirm = useConfirm();
-  const { categories } = useCategories(false);
+  // Con ocultas: una regla antigua debe seguir nombrando su categoría.
+  const { categories } = useCategories(true);
   const [rules, setRules] = useState<WalletRule[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<WalletRule | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const rulesData = await listWalletRules(wallet.id);
-      setRules(rulesData);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [wallet.id]);
+  const load = useCallback(
+    () =>
+      listWalletRules(wallet.id).then(
+        (data) => {
+          setRules(data);
+          setStatus("ready");
+        },
+        () => setStatus("error"),
+      ),
+    [wallet.id],
+  );
 
   useEffect(() => {
     load();
   }, [load]);
 
-  function openCreate() {
-    setEditing(null);
-    setModalOpen(true);
-  }
-
-  function openEdit(rule: WalletRule) {
+  function openModal(rule: WalletRule | null) {
     setEditing(rule);
     setModalOpen(true);
   }
 
-  // El modal es agnostico a la cartera: entrega el payload SIN wallet_id.
-  // El panel, que conoce la cartera, lo inyecta al crear (al editar no se
-  // cambia de cartera, por eso el update no lo toca).
   // Crear/editar/borrar una regla hace que el backend REESCRIBA las
   // asignaciones de TODAS las transacciones del usuario (ver
   // recalculate_assignments_for_rule / remove_assignments_for_rule), así que
   // los wallet_ids que tenemos en memoria quedan obsoletos. Sin este refresh,
-  // WalletDetail y el selector de cartera mostrarían el conjunto equivocado
-  // de movimientos, en silencio, hasta recargar la página.
+  // el detalle mostraría el conjunto equivocado de movimientos, en silencio,
+  // hasta recargar la página.
   async function reloadAfterRuleChange() {
-    setIsLoading(true);
     await Promise.all([load(), useTransactionsStore.getState().refresh()]);
   }
 
+  // El modal es agnostico a la cartera: entrega el payload SIN wallet_id.
+  // Al editar no se cambia de cartera, por eso el update no lo toca.
   async function handleSubmit(payload: Omit<WalletRulePayload, "wallet_id">) {
     if (editing) {
       await updateWalletRule(editing.id, payload);
@@ -91,7 +71,8 @@ export function WalletRulesPanel({ wallet, onClose }: { wallet: Wallet; onClose?
   }
 
   async function handleDelete(rule: WalletRule) {
-    if (!(await confirm({ message: "¿Eliminar esta regla?", tone: "danger" }))) return;
+    const ok = await confirm({ message: "¿Eliminar esta regla?", confirmLabel: "Eliminar", tone: "danger" });
+    if (!ok) return;
     try {
       await deleteWalletRule(rule.id);
       await reloadAfterRuleChange();
@@ -102,53 +83,53 @@ export function WalletRulesPanel({ wallet, onClose }: { wallet: Wallet; onClose?
   }
 
   return (
-    <div className="rounded-xl border border-line-light dark:border-line-dark bg-surface-elevated-light dark:bg-surface-elevated-dark p-5 mt-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-4">
-        <h3 className="text-sm font-medium text-ink-light dark:text-ink-dark truncate">
-          Reglas de "{wallet.name}"
-        </h3>
-        <div className="flex items-center gap-2 shrink-0">
-          <button onClick={openCreate} className="flex items-center gap-1 px-3 py-1 rounded-lg bg-accent text-white text-xs font-medium hover:opacity-90">
-            <Plus size={14} /> Nueva regla
-          </button>
-          {onClose && (
-            <button onClick={onClose} className="text-ink-muted-light dark:text-ink-muted-dark">
-              <X size={16} />
-            </button>
-          )}
-        </div>
+    <Card>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-[1.3125rem] leading-tight font-bold">Reglas</h2>
+        <Button variant="secondary" icon={<Plus size={18} />} onClick={() => openModal(null)}>
+          Nueva regla
+        </Button>
       </div>
 
-      {isLoading ? (
-        <p className="text-sm text-ink-muted-light dark:text-ink-muted-dark">Cargando reglas...</p>
+      {status === "loading" ? (
+        <Skeleton label="Cargando reglas" className="h-12" />
+      ) : status === "error" ? (
+        <ErrorState
+          message="No se pudieron cargar las reglas."
+          onRetry={() => {
+            setStatus("loading");
+            load();
+          }}
+        />
       ) : rules.length === 0 ? (
-        <p className="text-sm text-ink-muted-light dark:text-ink-muted-dark">
-          Sin reglas. Las transacciones deben asignarse manualmente a esta cartera.
-        </p>
+        <div>
+          <p className="font-semibold">Aún no hay reglas</p>
+          <p className="text-sm text-muted">Con una regla, los movimientos llegan solos a esta cartera.</p>
+        </div>
       ) : (
-        <ul className="flex flex-col gap-2">
-          {rules.map((rule) => (
-            <li key={rule.id} className="flex items-center justify-between gap-3 text-sm border border-line-light dark:border-line-dark rounded-lg px-3 py-2">
-              <div className="min-w-0 break-words">
-                <span className="font-medium text-ink-light dark:text-ink-dark">{ruleTypeLabels[rule.rule_type]}: </span>
-                <span className="text-ink-muted-light dark:text-ink-muted-dark">{describeRule(rule, categories)}</span>
-              </div>
-              <div className="flex gap-2 shrink-0">
-                <button onClick={() => openEdit(rule)} className="text-ink-muted-light dark:text-ink-muted-dark hover:text-accent">
-                  <Pencil size={14} />
-                </button>
-                <button onClick={() => handleDelete(rule)} className="text-ink-muted-light dark:text-ink-muted-dark hover:text-negative">
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            </li>
-          ))}
+        <ul className="divide-y divide-line">
+          {rules.map((rule) => {
+            const sentence = describeRule(rule, categories);
+            return (
+              <li key={rule.id} className="flex items-center justify-between gap-2 py-1.5">
+                <p className="min-w-0 wrap-anywhere">{sentence}</p>
+                <div className="flex shrink-0">
+                  <button type="button" aria-label={`Editar regla: ${sentence}`} onClick={() => openModal(rule)} className={`${iconButton} hover:text-ink`}>
+                    <Pencil size={18} aria-hidden="true" />
+                  </button>
+                  <button type="button" aria-label={`Eliminar regla: ${sentence}`} onClick={() => handleDelete(rule)} className={`${iconButton} hover:text-danger`}>
+                    <Trash2 size={18} aria-hidden="true" />
+                  </button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
 
       {modalOpen && (
         <WalletRuleFormModal rule={editing} onClose={() => setModalOpen(false)} onSubmit={handleSubmit} />
       )}
-    </div>
+    </Card>
   );
 }

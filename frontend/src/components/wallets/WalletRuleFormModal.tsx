@@ -1,10 +1,13 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { X } from "lucide-react";
 import { useCategories } from "../../hooks/useCategories";
 import type { WalletRule, WalletRuleType, TransactionType } from "../../types";
 import type { WalletRulePayload } from "../../api/walletRules";
-import { sanitizeAmountInput } from "../../utils/numberInput";
+import { sanitizeAmountInput, parseAmountInput } from "../../utils/numberInput";
+import { Button } from "../ui/Button";
+import { Dialog } from "../ui/Dialog";
+import { Field } from "../ui/Field";
+import { fieldClass } from "../ui/fieldClass";
 
 interface Props {
   rule: WalletRule | null;
@@ -14,28 +17,27 @@ interface Props {
 
 const ruleTypeLabels: Record<WalletRuleType, string> = {
   Category: "Categoría",
-  TransactionType: "Tipo de transacción",
-  Keyword: "Palabra clave",
-  DateRange: "Rango de fechas",
-  AmountRange: "Rango de monto",
+  TransactionType: "Entró o salió",
+  Keyword: "Concepto",
+  DateRange: "Fechas",
+  AmountRange: "Monto",
 };
 
 export function WalletRuleFormModal({ rule, onClose, onSubmit }: Props) {
-  const { categories } = useCategories(false);
+  const { categories: allCategories } = useCategories(true);
+  // Las ocultas no se ofrecen, salvo la que la regla ya usa.
+  const categories = allCategories.filter((c) => !c.is_hidden || c.id === rule?.category_id);
   const [ruleType, setRuleType] = useState<WalletRuleType>(rule?.rule_type ?? "Category");
   const [selectedCategoryId, setCategoryId] = useState(rule?.category_id ?? "");
   const [transactionType, setTransactionType] = useState<TransactionType>(rule?.transaction_type ?? "expense");
   const [keyword, setKeyword] = useState(rule?.keyword ?? "");
-  const [dateFrom, setDateFrom] = useState(rule?.date_from ?? "");
-  const [dateTo, setDateTo] = useState(rule?.date_to ?? "");
+  const [dateFrom, setDateFrom] = useState(rule?.date_from?.slice(0, 10) ?? "");
+  const [dateTo, setDateTo] = useState(rule?.date_to?.slice(0, 10) ?? "");
   const [amountFrom, setAmountFrom] = useState(rule?.amount_from?.toString() ?? "");
   const [amountTo, setAmountTo] = useState(rule?.amount_to?.toString() ?? "");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  if (!selectedCategoryId && categories.length > 0) {
-    setCategoryId(categories[0].id);
-  }
   const categoryId = selectedCategoryId || categories[0]?.id || "";
 
   async function handleSubmit(e: FormEvent) {
@@ -57,8 +59,8 @@ export function WalletRuleFormModal({ rule, onClose, onSubmit }: Props) {
       payload.date_from = dateFrom;
       payload.date_to = dateTo;
     } else if (ruleType === "AmountRange") {
-      const from = parseFloat(amountFrom);
-      const to = parseFloat(amountTo);
+      const from = parseAmountInput(amountFrom);
+      const to = parseAmountInput(amountTo);
       if (isNaN(from) || isNaN(to)) return setError("Completa ambos montos.");
       payload.amount_from = from;
       payload.amount_to = to;
@@ -76,111 +78,76 @@ export function WalletRuleFormModal({ rule, onClose, onSubmit }: Props) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-      <div className="w-full max-w-sm rounded-xl bg-surface-elevated-light dark:bg-surface-elevated-dark border border-line-light dark:border-line-dark p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-ink-light dark:text-ink-dark">
-            {rule ? "Editar" : "Nueva"} regla
-          </h2>
-          <button onClick={onClose} className="text-ink-muted-light dark:text-ink-muted-dark">
-            <X size={18} />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <div>
-            <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">Tipo de regla</label>
-            <select
-              value={ruleType}
-              onChange={(e) => setRuleType(e.target.value as WalletRuleType)}
-              disabled={!!rule}
-              className="w-full px-3 py-2 rounded-lg border border-line-light dark:border-line-dark bg-transparent focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50"
-            >
+    <Dialog title={rule ? "Editar regla" : "Nueva regla"} onClose={onClose}>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <Field label="Tipo de regla">
+          {(props) => (
+            <select {...props} value={ruleType} onChange={(e) => setRuleType(e.target.value as WalletRuleType)} disabled={!!rule} className={fieldClass}>
               {Object.entries(ruleTypeLabels).map(([value, label]) => (
                 <option key={value} value={value}>{label}</option>
               ))}
             </select>
-          </div>
+          )}
+        </Field>
 
-          {ruleType === "Category" && (
-            <div>
-              <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">Categoría</label>
-              <select
-                value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-line-light dark:border-line-dark bg-transparent focus:outline-none focus:ring-2 focus:ring-accent"
-              >
+        {ruleType === "Category" && (
+          <Field label="Categoría">
+            {(props) => (
+              <select {...props} value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={fieldClass}>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </select>
-            </div>
-          )}
+            )}
+          </Field>
+        )}
 
-          {ruleType === "TransactionType" && (
-            <div>
-              <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">Tipo</label>
-              <select
-                value={transactionType}
-                onChange={(e) => setTransactionType(e.target.value as TransactionType)}
-                className="w-full px-3 py-2 rounded-lg border border-line-light dark:border-line-dark bg-transparent focus:outline-none focus:ring-2 focus:ring-accent"
-              >
-                <option value="income">Ingreso</option>
-                <option value="expense">Egreso</option>
+        {ruleType === "TransactionType" && (
+          <Field label="Tipo">
+            {(props) => (
+              <select {...props} value={transactionType} onChange={(e) => setTransactionType(e.target.value as TransactionType)} className={fieldClass}>
+                <option value="income">Entró</option>
+                <option value="expense">Salió</option>
               </select>
-            </div>
-          )}
+            )}
+          </Field>
+        )}
 
-          {ruleType === "Keyword" && (
-            <div>
-              <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">Palabra clave</label>
-              <input
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-                placeholder="ej. Netflix"
-                className="w-full px-3 py-2 rounded-lg border border-line-light dark:border-line-dark bg-transparent focus:outline-none focus:ring-2 focus:ring-accent"
-              />
-            </div>
-          )}
+        {ruleType === "Keyword" && (
+          <Field label="El concepto dice">
+            {(props) => <input {...props} value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="ej. Netflix" className={fieldClass} />}
+          </Field>
+        )}
 
-          {ruleType === "DateRange" && (
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">Desde</label>
-                <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-full px-3 py-2 rounded-lg border border-line-light dark:border-line-dark bg-transparent focus:outline-none focus:ring-2 focus:ring-accent" />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">Hasta</label>
-                <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-full px-3 py-2 rounded-lg border border-line-light dark:border-line-dark bg-transparent focus:outline-none focus:ring-2 focus:ring-accent" />
-              </div>
-            </div>
-          )}
-
-          {ruleType === "AmountRange" && (
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">Monto mínimo</label>
-                <input type="number" step="0.01" min="0" value={amountFrom} onChange={(e) => setAmountFrom(sanitizeAmountInput(e.target.value))} className="w-full px-3 py-2 rounded-lg border border-line-light dark:border-line-dark bg-transparent focus:outline-none focus:ring-2 focus:ring-accent" />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">Monto máximo</label>
-                <input type="number" step="0.01" min="0" value={amountTo} onChange={(e) => setAmountTo(sanitizeAmountInput(e.target.value))} className="w-full px-3 py-2 rounded-lg border border-line-light dark:border-line-dark bg-transparent focus:outline-none focus:ring-2 focus:ring-accent" />
-              </div>
-            </div>
-          )}
-
-          {error && <p className="text-sm text-negative">{error}</p>}
-
-          <div className="flex gap-3 mt-2">
-            <button type="button" onClick={onClose} className="flex-1 px-4 py-2 rounded-lg border border-line-light dark:border-line-dark text-ink-light dark:text-ink-dark">
-              Cancelar
-            </button>
-            <button type="submit" disabled={isSubmitting} className="flex-1 px-4 py-2 rounded-lg bg-accent text-white font-medium hover:opacity-90 disabled:opacity-50">
-              {isSubmitting ? "Guardando..." : "Guardar"}
-            </button>
+        {ruleType === "DateRange" && (
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Desde">
+              {(props) => <input {...props} type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className={fieldClass} />}
+            </Field>
+            <Field label="Hasta">
+              {(props) => <input {...props} type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className={fieldClass} />}
+            </Field>
           </div>
-        </form>
-      </div>
-    </div>
+        )}
+
+        {ruleType === "AmountRange" && (
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Monto mínimo">
+              {(props) => <input {...props} type="number" step="0.01" min="0" inputMode="decimal" value={amountFrom} onChange={(e) => setAmountFrom(sanitizeAmountInput(e.target.value))} className={fieldClass} />}
+            </Field>
+            <Field label="Monto máximo">
+              {(props) => <input {...props} type="number" step="0.01" min="0" inputMode="decimal" value={amountTo} onChange={(e) => setAmountTo(sanitizeAmountInput(e.target.value))} className={fieldClass} />}
+            </Field>
+          </div>
+        )}
+
+        {error && <p role="alert" className="text-sm font-semibold text-danger">{error}</p>}
+
+        <div className="mt-1 grid grid-cols-2 gap-3">
+          <Button variant="secondary" onClick={onClose}>Cancelar</Button>
+          <Button type="submit" disabled={isSubmitting}>{isSubmitting ? "Guardando..." : "Guardar"}</Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
