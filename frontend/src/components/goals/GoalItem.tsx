@@ -57,7 +57,7 @@ export function GoalItem({ goal, scope, featured, onEdit, onDelete, onCancel, on
         </p>
       </div>
 
-      <ProgressBar value={goal.percentage} label={`Avance de ${goal.name}`} tone={view.barTone} />
+      <ProgressBar value={goal.percentage} label={`Avance de ${goal.name}`} tone={view.barTone} onLime={featured} />
 
       <div>
         <p className="font-semibold">{view.caption}</p>

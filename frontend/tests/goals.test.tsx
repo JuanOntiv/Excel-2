@@ -105,6 +105,13 @@ describe("pantalla de metas", () => {
     expect(within(card("Lejos")).getByText(/2027/)).toBeInTheDocument();
   });
 
+  it("sobre la tarjeta lima la barra usa el texto oscuro, también en tema oscuro", () => {
+    show([goal("Lejos", { end_date: "2027-05-01T00:00:00" }), goal("Cerca")]);
+    const fill = (name: string) => within(card(name)).getByRole("progressbar").firstElementChild;
+    expect(fill("Cerca")).toHaveClass("bg-on-accent");
+    expect(fill("Lejos")).toHaveClass("bg-ink");
+  });
+
   it("un avance de ahorro negativo deja la barra en 0", () => {
     show([goal("Viaje", { current_amount: -500, remaining: 5500, percentage: -10 })]);
     expect(within(card("Viaje")).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
