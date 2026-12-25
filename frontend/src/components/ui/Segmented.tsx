@@ -16,7 +16,7 @@ export function Segmented<T extends string>({ label, value, options, onChange, d
           aria-pressed={option.value === value}
           onClick={() => onChange(option.value)}
           disabled={disabled}
-          className={`min-h-11 min-w-11 flex-1 rounded-chip px-4 text-sm font-semibold disabled:opacity-60 ${
+          className={`min-h-11 min-w-11 flex-1 whitespace-nowrap rounded-chip px-4 text-sm font-semibold disabled:opacity-60 ${
             option.value === value ? "bg-hero text-white dark:bg-lime dark:text-on-accent" : "text-muted hover:text-ink"
           }`}
         >

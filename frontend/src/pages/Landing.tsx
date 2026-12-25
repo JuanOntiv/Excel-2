@@ -1,122 +1,183 @@
+import { Car, Coffee, Gift, HeartPulse, ShoppingCart } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Link } from "react-router-dom";
-import { ArrowUpCircle, ArrowDownCircle, Repeat, Wallet, Target, Tag, Moon, Sun } from "lucide-react";
-import { useTheme } from "../context/ThemeContextValue";
-import { Logo, Wordmark } from "../components/brand/Logo";
 import { APP_NAME } from "../brand";
+import { Logo, Wordmark } from "../components/brand/Logo";
+import { ThemeToggle } from "../components/common/ThemeToggle";
+import { Card } from "../components/ui/Card";
 
-const features = [
-  {
-    icon: ArrowUpCircle,
-    title: "Ingresos y egresos",
-    description: "Registra tus movimientos y visualiza tendencias por día, mes o el periodo que necesites.",
-  },
-  {
-    icon: Repeat,
-    title: "Recurrentes",
-    description: "Automatiza pagos y cobros repetidos, con confirmación manual si así lo prefieres.",
-  },
-  {
-    icon: Wallet,
-    title: "Carteras",
-    description: "Separa tu dinero en cuentas y reglas automáticas que clasifican tus transacciones.",
-  },
-  {
-    icon: Target,
-    title: "Metas",
-    description: "Define objetivos de ahorro y da seguimiento a tu progreso en tiempo real.",
-  },
-  {
-    icon: Tag,
-    title: "Categorías",
-    description: "Organiza cada movimiento con categorías propias o predefinidas, a tu gusto.",
-  },
-  {
-    icon: ArrowDownCircle,
-    title: "Panorama claro",
-    description: "Un resumen único de tu balance, sin hojas de cálculo ni apps a medias.",
-  },
+// Datos de ejemplo de la maqueta: alto de la barra de cada día de diciembre (0 = sin gasto).
+const DAYS = [0, 64, 0, 58, 98, 0, 0, 48, 0, 40, 0, 121, 0, 61, 0, 107, 77, 222, 285, 215, 125, 141, 159, 211, 0, 0, 0, 0, 0, 0, 0];
+const TODAY = 23;
+const RECENT_FROM = 17;
+
+const CHIPS: [LucideIcon, string][] = [
+  [ShoppingCart, "Supermercado"],
+  [Gift, "Regalos"],
+  [Coffee, "Comida fuera"],
+  [HeartPulse, "Salud"],
+  [Car, "Transporte"],
 ];
 
-export default function Landing() {
-  const { theme, toggleTheme } = useTheme();
+const HEADING = "mb-2.5 text-3xl font-extrabold tracking-tight";
+const CTA = "inline-flex min-h-14 items-center rounded-control px-7 text-lg font-bold hover:opacity-90";
 
+function barClass(day: number, height: number): string {
+  if (day === TODAY) return "fill-gold";
+  if (day >= RECENT_FROM && height > 0) return "fill-ink dark:fill-[#8b9099]";
+  return "fill-[#d5d8dc] dark:fill-[#33363b]";
+}
+
+function Sample({ className = "text-muted" }: { className?: string }) {
+  return <p className={`mt-4 text-xs font-semibold ${className}`}>Datos de ejemplo</p>;
+}
+
+function SpendingChart() {
   return (
-    <div className="min-h-screen flex flex-col bg-surface-light dark:bg-surface-dark text-ink-light dark:text-ink-dark">
-      {/* Encabezado con marca y accesos */}
-      <header className="flex items-center justify-between px-6 py-4 max-w-6xl mx-auto w-full">
-        <div className="flex items-center gap-2.5">
-          <Logo size={36} />
-          <Wordmark />
-        </div>
-        <div className="flex items-center gap-3">
-          <button
-            onClick={toggleTheme}
-            aria-label={theme === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
-            className={`w-9 h-9 rounded-lg flex items-center justify-center transition ${
-              theme === "dark"
-                ? "bg-amber-500/15 text-amber-500 hover:bg-amber-500/25"
-                : "bg-violet-500/15 text-violet-500 hover:bg-violet-500/25"
-            }`}
-          >
-            {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
-          </button>
-          <Link
-            to="/login"
-            className="px-4 py-2 rounded-lg text-sm font-medium text-ink-muted-light dark:text-ink-muted-dark hover:text-ink-light dark:hover:text-ink-dark transition"
-          >
-            Iniciar sesión
-          </Link>
-          <Link
-            to="/register"
-            className="px-4 py-2 rounded-lg bg-accent text-white text-sm font-medium hover:opacity-90 transition"
-          >
-            Crear cuenta
-          </Link>
-        </div>
-      </header>
+    <svg
+      viewBox="0 0 1440 400"
+      preserveAspectRatio="xMaxYMax slice"
+      role="img"
+      aria-label="Gasto por día de diciembre, con datos de ejemplo; hoy, 24, son $1,375"
+      className="block h-[clamp(230px,28vw,400px)] w-full"
+    >
+      {DAYS.map((height, day) => (
+        <rect
+          key={day}
+          x={Math.round(24 + day * 45.5)}
+          y={360 - (height || 10)}
+          width="30"
+          height={height || 10}
+          rx={height ? 8 : 5}
+          className={barClass(day, height)}
+        />
+      ))}
+      <g className="fill-ink text-[19px] font-semibold" textAnchor="middle">
+        <text x="858" y="61">$1,860</text>
+        <text x="1086" y="135" textAnchor="start">Hoy, $1,375</text>
+        <text x="39" y="390">1 dic</text>
+        <text x="676" y="390">15 dic</text>
+        <text x="1404" y="390">31</text>
+      </g>
+    </svg>
+  );
+}
 
-      {/* Hero */}
-      <main className="flex-1 flex flex-col items-center justify-center px-6 py-16 text-center">
-        <h1 className="text-4xl sm:text-5xl font-bold mb-4 max-w-2xl">Tu dinero, en orden.</h1>
-        <p className="text-lg text-ink-muted-light dark:text-ink-muted-dark mb-8 max-w-md">
-          Controla ingresos, egresos, carteras y transacciones recurrentes en un solo lugar.
-        </p>
-        <div className="flex gap-4">
-          <Link
-            to="/register"
-            className="px-6 py-2.5 rounded-lg bg-accent text-white font-medium hover:opacity-90 transition"
-          >
+export default function Landing() {
+  return (
+    <div className="min-h-screen bg-canvas text-ink">
+      <div className="bg-card dark:bg-canvas">
+        <header className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-4 md:px-6">
+          <div className="flex items-center gap-2">
+            <Logo size={34} />
+            <Wordmark className="pb-1" />
+          </div>
+          <nav aria-label="Cuenta" className="flex items-center gap-1">
+            <ThemeToggle />
+            <Link to="/login" className="inline-flex min-h-11 items-center px-2 text-sm font-bold sm:px-4 sm:text-base">
+              Entrar
+            </Link>
+            <Link to="/register" className="inline-flex min-h-11 items-center rounded-control bg-ink px-3 text-sm font-bold text-card sm:px-5 sm:text-base">
+              Crear cuenta
+            </Link>
+          </nav>
+        </header>
+
+        <section className="mx-auto max-w-7xl px-4 pt-8 text-center md:px-6 md:pt-14">
+          <h1 className="text-[clamp(50px,8.2vw,116px)] leading-[0.96] font-extrabold tracking-tighter">
+            Tu dinero,<br />a tu ritmo
+          </h1>
+          <p className="mx-auto mt-5 mb-6 max-w-[29em] text-lg">
+            Anota lo que entra y lo que sale. {APP_NAME} aparta tus pagos y te dice cuánto puedes gastar.
+          </p>
+          <Link to="/register" className={`${CTA} bg-hero text-white dark:bg-lime dark:text-on-accent`}>
             Crear cuenta gratis
           </Link>
-          <Link
-            to="/login"
-            className="px-6 py-2.5 rounded-lg border border-line-light dark:border-line-dark font-medium hover:bg-surface-elevated-light dark:hover:bg-surface-elevated-dark transition"
-          >
-            Iniciar sesión
-          </Link>
+        </section>
+
+        <div className="mt-4 overflow-hidden">
+          <SpendingChart />
+          <p className="px-4 pb-3 text-right text-xs font-semibold text-muted md:px-6">Datos de ejemplo</p>
+        </div>
+      </div>
+
+      <main className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-8 md:gap-4 md:px-6 md:py-14">
+        <div className="flex flex-wrap gap-3 md:gap-4">
+          <Card className="flex flex-[7_1_420px] flex-col md:p-8">
+            <h2 className={HEADING}>Sabes cuánto puedes gastar, no solo cuánto tienes</h2>
+            <p className="max-w-[25em]">La renta y el internet ya van descontados. Lo que ves ya descuenta tus pagos fijos.</p>
+            <div className="mt-auto pt-8">
+              <p className="font-semibold">Puedes gastar</p>
+              <p className="mt-1 mb-4 text-[clamp(60px,7vw,96px)] leading-none font-extrabold tracking-tighter">$8,420</p>
+              <div aria-hidden="true" className="h-4 overflow-hidden rounded-full bg-track">
+                <div className="h-full w-[65%] rounded-full bg-ink dark:bg-lime" />
+              </div>
+              <p className="mt-2 flex flex-wrap justify-between gap-x-4 text-sm">
+                <span>Tienes $12,900</span>
+                <span>Por pagar $4,480</span>
+              </p>
+              <Sample />
+            </div>
+          </Card>
+
+          <Card tone="wine" className="flex flex-[5_1_320px] flex-col md:p-8">
+            <h2 className={HEADING}>Los pagos fijos no te sorprenden</h2>
+            <p className="max-w-[25em]">Regístralos una vez y {APP_NAME} los tiene presentes cada mes.</p>
+            <div className="mt-auto pt-8">
+              <ul>
+                {[["Sábado 26, internet", "$599"], ["Lunes 28, renta", "$3,881"]].map(([label, amount]) => (
+                  <li key={label} className="flex justify-between gap-3 border-t border-white/25 py-3">
+                    <span>{label}</span>
+                    <b className="text-gold">{amount}</b>
+                  </li>
+                ))}
+              </ul>
+              <Sample className="text-white/80" />
+            </div>
+          </Card>
+        </div>
+
+        <div className="flex flex-wrap gap-3 md:gap-4">
+          <Card className="flex flex-[5_1_320px] flex-col md:p-8">
+            <h2 className={HEADING}>Cada gasto en su lugar</h2>
+            <p className="max-w-[25em]">Usa las categorías que vienen listas o crea las tuyas.</p>
+            <ul className="mt-7 flex flex-wrap gap-2">
+              {CHIPS.map(([Icon, label]) => (
+                <li key={label} className="inline-flex min-h-10 items-center gap-2 rounded-chip bg-chip px-4 font-semibold">
+                  <Icon size={18} aria-hidden="true" />
+                  {label}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-auto">
+              <Sample />
+            </div>
+          </Card>
+
+          <Card tone="lime" className="flex flex-[7_1_420px] flex-col md:p-8">
+            <h2 className={HEADING}>Ahorra para algo con nombre</h2>
+            <p className="max-w-[25em]">Viaje a Oaxaca: llevas $3,500 de $5,000.</p>
+            <div className="mt-auto pt-7">
+              <p className="mb-3 text-7xl leading-none font-extrabold tracking-tighter">70%</p>
+              <div aria-hidden="true" className="h-4 overflow-hidden rounded-full bg-[#94b622]">
+                <div className="h-full w-[70%] rounded-full bg-on-accent" />
+              </div>
+              <Sample className="text-on-accent/80" />
+            </div>
+          </Card>
         </div>
       </main>
 
-      {/* Features */}
-      <section className="px-6 pb-20 max-w-6xl mx-auto w-full">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {features.map(({ icon: Icon, title, description }) => (
-            <div
-              key={title}
-              className="rounded-xl border border-line-light dark:border-line-dark bg-surface-elevated-light dark:bg-surface-elevated-dark p-5"
-            >
-              <div className="w-11 h-11 rounded-full bg-accent/10 text-accent flex items-center justify-center mb-4">
-                <Icon size={20} />
-              </div>
-              <h3 className="font-semibold mb-1.5">{title}</h3>
-              <p className="text-sm text-ink-muted-light dark:text-ink-muted-dark">{description}</p>
-            </div>
-          ))}
+      <footer className="bg-wine text-white">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-6 px-4 py-12 md:px-6">
+          <div>
+            <p className="text-4xl font-extrabold tracking-tight">Empieza con un gasto</p>
+            <p className="mt-2.5 text-white/85">El café de hoy cuenta. Descarga tus movimientos cuando quieras.</p>
+          </div>
+          <Link to="/register" className={`${CTA} bg-gold text-on-accent`}>
+            Crear cuenta gratis
+          </Link>
         </div>
-      </section>
-
-      <footer className="px-6 py-6 text-center text-sm text-ink-muted-light dark:text-ink-muted-dark border-t border-line-light dark:border-line-dark">
-        {APP_NAME} — gestiona tus finanzas personales.
       </footer>
     </div>
   );

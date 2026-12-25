@@ -2,14 +2,22 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { isAxiosError } from "axios";
 import { useNavigate } from "react-router-dom";
-import { Check, X, Sun, Moon, ShieldCheck } from "lucide-react";
+import { Plus, ShieldCheck } from "lucide-react";
 import { useAuth } from "../context/AuthContextValue";
 import { useTheme } from "../context/ThemeContextValue";
 import { useConfirm } from "../context/ConfirmContextValue";
 import { useToast } from "../context/ToastContextValue";
 import { updateProfile, deactivateAccount, changePassword, logoutAllDevices } from "../api/users";
+import { PasswordChecks } from "../components/common/PasswordChecks";
 import { NotificationBell } from "../components/notifications/NotificationBell";
-import { validatePasswordStrength, getPasswordChecks, PASSWORD_REQUIREMENTS, MIN_PASSWORD_LENGTH } from "../utils/password";
+import { Button } from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
+import { Field } from "../components/ui/Field";
+import { fieldClass } from "../components/ui/fieldClass";
+import { PageHeader } from "../components/ui/PageHeader";
+import { Segmented } from "../components/ui/Segmented";
+import { useNewMovement } from "../context/NewMovementContextValue";
+import { validatePasswordStrength, PASSWORD_REQUIREMENTS, MIN_PASSWORD_LENGTH } from "../utils/password";
 import { isRateLimited, rateLimitMessageFrom } from "../api/notify";
 
 export default function Settings() {
@@ -18,6 +26,7 @@ export default function Settings() {
   const { toast } = useToast();
   const confirm = useConfirm();
   const navigate = useNavigate();
+  const { openCreate } = useNewMovement();
 
   const [name, setName] = useState(user?.name ?? "");
   const [mail, setMail] = useState(user?.mail ?? "");
@@ -111,6 +120,7 @@ export default function Settings() {
   async function handleLogoutAllDevices() {
     const ok = await confirm({
       message: "¿Cerrar sesión en todos los dispositivos? Tendrás que volver a iniciar sesión aquí y en cualquier otro lugar donde estés conectado.",
+      confirmLabel: "Cerrar sesión",
       tone: "danger",
     });
     if (!ok) return;
@@ -131,6 +141,7 @@ export default function Settings() {
 
     const ok = await confirm({
       message: "¿Desactivar tu cuenta? Podrás recuperarla contactando soporte, pero perderás acceso inmediato.",
+      confirmLabel: "Desactivar cuenta",
       tone: "danger",
     });
     if (!ok) return;
@@ -153,245 +164,178 @@ export default function Settings() {
   }
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-semibold text-ink-light dark:text-ink-dark">Configuración</h1>
-        {/* En móvil ya está la campana de MobileHeader; esta es solo para desktop. */}
-        <div className="hidden md:block">
-          <NotificationBell align="right" />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-
-      {/* Perfil */}
-      <section className="rounded-xl border border-line-light dark:border-line-dark bg-surface-elevated-light dark:bg-surface-elevated-dark p-5">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-medium text-ink-light dark:text-ink-dark">Perfil</h2>
-          <div className="flex items-center gap-2">
-            {user?.is_admin && (
-              <span className="flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full bg-accent/10 text-accent">
-                <ShieldCheck size={13} />
-                Administrador
-              </span>
-            )}
-            {user?.created_at && (
-              <span className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
-                Miembro desde {new Date(user.created_at).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })}
-              </span>
-            )}
-          </div>
-        </div>
-        <form onSubmit={handleProfileSubmit} className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">Nombre</label>
-              <input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-                className="w-full px-3 py-2 rounded-lg border border-line-light dark:border-line-dark bg-transparent focus:outline-none focus:ring-2 focus:ring-accent"
-              />
+    <div className="flex flex-col gap-3 text-ink md:gap-4">
+      <PageHeader
+        title="Configuración"
+        actions={
+          <>
+            <Button icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate()}>
+              Nuevo movimiento
+            </Button>
+            {/* En móvil la campana ya está en el encabezado. */}
+            <div className="hidden md:block">
+              <NotificationBell align="right" />
             </div>
-            <div>
-              <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">Correo</label>
-              <input
-                type="email"
-                value={mail}
-                onChange={(e) => setMail(e.target.value)}
-                required
-                aria-describedby={user?.email_verified && mail !== user.mail ? "profile-email-recovery" : undefined}
-                className="w-full px-3 py-2 rounded-lg border border-line-light dark:border-line-dark bg-transparent focus:outline-none focus:ring-2 focus:ring-accent"
-              />
-              {user?.email_verified && mail !== user.mail && (
-                <p id="profile-email-recovery" className="mt-1 text-xs text-ink-muted-light dark:text-ink-muted-dark">
-                  Cambiar el correo deshabilita la recuperación por enlace.
-                </p>
+          </>
+        }
+      />
+
+      <div className="grid grid-cols-1 items-start gap-3 md:gap-4 lg:grid-cols-2">
+        <Card>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-bold">Perfil</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              {user?.is_admin && (
+                <span className="flex items-center gap-1 rounded-chip bg-chip px-2 py-1 text-xs font-semibold">
+                  <ShieldCheck size={14} aria-hidden="true" />
+                  Administrador
+                </span>
+              )}
+              {user?.created_at && (
+                <span className="text-xs text-muted">
+                  Miembro desde {new Date(user.created_at).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })}
+                </span>
               )}
             </div>
           </div>
-
-          {profileError && <p className="text-sm text-negative">{profileError}</p>}
-
-          <button
-            type="submit"
-            disabled={isSavingProfile}
-            className="self-start px-4 py-2 rounded-lg bg-accent text-white font-medium hover:opacity-90 disabled:opacity-50"
-          >
-            {isSavingProfile ? "Guardando..." : "Guardar cambios"}
-          </button>
-        </form>
-      </section>
-
-      {/* Contraseña */}
-      <section className="rounded-xl border border-line-light dark:border-line-dark bg-surface-elevated-light dark:bg-surface-elevated-dark p-5">
-        <h2 className="text-lg font-medium text-ink-light dark:text-ink-dark mb-4">Cambiar contraseña</h2>
-        <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-4">
-          <div>
-            <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">Contraseña actual</label>
-            <input
-              type="password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              required
-              className="w-full px-3 py-2 rounded-lg border border-line-light dark:border-line-dark bg-transparent focus:outline-none focus:ring-2 focus:ring-accent"
-            />
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">Nueva contraseña</label>
-              <input
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                minLength={MIN_PASSWORD_LENGTH}
-                required
-                className="w-full px-3 py-2 rounded-lg border border-line-light dark:border-line-dark bg-transparent focus:outline-none focus:ring-2 focus:ring-accent"
-              />
-              {newPassword ? (
-                <ul className="mt-2 flex flex-col gap-1">
-                  {getPasswordChecks(newPassword).map((check) => (
-                    <li
-                      key={check.label}
-                      className={`flex items-center gap-1.5 text-xs ${
-                        check.met ? "text-positive" : "text-ink-muted-light dark:text-ink-muted-dark"
-                      }`}
-                    >
-                      {check.met ? <Check size={13} /> : <X size={13} />}
-                      {check.label}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-1 text-xs text-ink-muted-light dark:text-ink-muted-dark">{PASSWORD_REQUIREMENTS}</p>
-              )}
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">Confirmar contraseña</label>
-              <input
-                type="password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                required
-                className="w-full px-3 py-2 rounded-lg border border-line-light dark:border-line-dark bg-transparent focus:outline-none focus:ring-2 focus:ring-accent"
-              />
-            </div>
-          </div>
-
-          {passwordError && <p className="text-sm text-negative">{passwordError}</p>}
-
-          {/* El backend revoca todas las sesiones al cambiar la contraseña; se
-              avisa antes de enviar para que el logout no sorprenda. */}
-          <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
-            Al cambiar la contraseña se cerrará la sesión en todos tus dispositivos, incluido este.
-          </p>
-
-          <button
-            type="submit"
-            disabled={isSavingPassword}
-            className="self-start px-4 py-2 rounded-lg bg-accent text-white font-medium hover:opacity-90 disabled:opacity-50"
-          >
-            {isSavingPassword ? "Guardando..." : "Actualizar contraseña"}
-          </button>
-        </form>
-      </section>
-
-      {/* Preferencias */}
-      <section className="rounded-xl border border-line-light dark:border-line-dark bg-surface-elevated-light dark:bg-surface-elevated-dark p-5">
-        <h2 className="text-lg font-medium text-ink-light dark:text-ink-dark mb-4">Preferencias</h2>
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium text-ink-light dark:text-ink-dark">Tema</p>
-            <p className="text-xs text-ink-muted-light dark:text-ink-muted-dark">
-              También puedes cambiarlo desde el menú lateral.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium ${
-              theme === "dark" ? "bg-amber-500/15 text-amber-500" : "bg-violet-500/15 text-violet-500"
-            }`}
-          >
-            {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
-            {theme === "dark" ? "Modo claro" : "Modo oscuro"}
-          </button>
-        </div>
-      </section>
-
-      {/* Zona de peligro */}
-      <section className="rounded-xl border border-negative/30 bg-surface-elevated-light dark:bg-surface-elevated-dark p-5">
-        <h2 className="text-lg font-medium text-negative mb-4">Zona de peligro</h2>
-
-        <div className="flex flex-col gap-3 pb-4 mb-4 border-b border-line-light dark:border-line-dark">
-          <p className="text-sm text-ink-muted-light dark:text-ink-muted-dark">
-            Cierra la sesión en cualquier otro dispositivo o navegador donde hayas iniciado sesión, incluida esta.
-          </p>
-          <button
-            onClick={handleLogoutAllDevices}
-            disabled={isLoggingOutAll}
-            className="self-start px-4 py-2 rounded-lg border border-negative text-negative font-medium hover:bg-negative/10 disabled:opacity-50"
-          >
-            {isLoggingOutAll ? "Cerrando sesiones..." : "Cerrar sesión en todos los dispositivos"}
-          </button>
-        </div>
-
-        <div className="flex flex-col gap-3">
-          <p className="text-sm text-ink-muted-light dark:text-ink-muted-dark">
-            Desactivar tu cuenta cerrará tu sesión y ocultará tu acceso. Tus datos no se eliminan de inmediato.
-            Se te pedirá tu contraseña para confirmarlo.
-          </p>
-          {showDeactivateForm ? (
-            <form onSubmit={handleDeactivate} className="flex flex-col gap-3">
-              <div>
-                <label className="block text-sm font-medium mb-1 text-ink-light dark:text-ink-dark">
-                  Confirma tu contraseña
-                </label>
-                <input
-                  type="password"
-                  value={deactivatePassword}
-                  onChange={(e) => setDeactivatePassword(e.target.value)}
-                  required
-                  autoFocus
-                  autoComplete="current-password"
-                  className="w-full px-3 py-2 rounded-lg border border-line-light dark:border-line-dark bg-transparent focus:outline-none focus:ring-2 focus:ring-accent"
-                />
-              </div>
-
-              {deactivateError && <p className="text-sm text-negative">{deactivateError}</p>}
-
-              <div className="flex gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowDeactivateForm(false);
-                    setDeactivatePassword("");
-                    setDeactivateError(null);
-                  }}
-                  className="px-4 py-2 rounded-lg border border-line-light dark:border-line-dark text-ink-light dark:text-ink-dark"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={isDeactivating}
-                  className="px-4 py-2 rounded-lg border border-negative text-negative font-medium hover:bg-negative/10 disabled:opacity-50"
-                >
-                  {isDeactivating ? "Desactivando..." : "Desactivar cuenta"}
-                </button>
-              </div>
-            </form>
-          ) : (
-            <button
-              onClick={() => setShowDeactivateForm(true)}
-              className="self-start px-4 py-2 rounded-lg border border-negative text-negative font-medium hover:bg-negative/10"
+          <form onSubmit={handleProfileSubmit} className="flex flex-col gap-4">
+            <Field label="Nombre">
+              {(props) => <input {...props} value={name} onChange={(e) => setName(e.target.value)} required className={fieldClass} />}
+            </Field>
+            <Field
+              label="Correo"
+              hint={user?.email_verified && mail !== user.mail ? "Cambiar el correo deshabilita la recuperación por enlace." : undefined}
             >
-              Desactivar cuenta
-            </button>
-          )}
-        </div>
-      </section>
+              {(props) => <input {...props} type="email" value={mail} onChange={(e) => setMail(e.target.value)} required className={fieldClass} />}
+            </Field>
 
+            {profileError && <p role="alert" className="text-sm font-semibold text-danger">{profileError}</p>}
+
+            <Button type="submit" disabled={isSavingProfile} className="self-start">
+              {isSavingProfile ? "Guardando..." : "Guardar cambios"}
+            </Button>
+          </form>
+        </Card>
+
+        <Card>
+          <h2 className="mb-4 text-lg font-bold">Contraseña</h2>
+          <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-4">
+            <Field label="Contraseña actual">
+              {(props) => (
+                <input {...props} type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required className={fieldClass} />
+              )}
+            </Field>
+            <div className="flex flex-col gap-2">
+              <Field label="Nueva contraseña" hint={newPassword ? undefined : PASSWORD_REQUIREMENTS}>
+                {(props) => (
+                  <input
+                    {...props}
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    minLength={MIN_PASSWORD_LENGTH}
+                    required
+                    className={fieldClass}
+                  />
+                )}
+              </Field>
+              {newPassword && <PasswordChecks password={newPassword} />}
+            </div>
+            <Field label="Confirmar contraseña">
+              {(props) => (
+                <input {...props} type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required className={fieldClass} />
+              )}
+            </Field>
+
+            {passwordError && <p role="alert" className="text-sm font-semibold text-danger">{passwordError}</p>}
+
+            {/* El backend revoca todas las sesiones al cambiar la contraseña; se
+                avisa antes de enviar para que el logout no sorprenda. */}
+            <p className="text-xs text-muted">
+              Al cambiar la contraseña se cerrará la sesión en todos tus dispositivos, incluido este.
+            </p>
+
+            <Button type="submit" disabled={isSavingPassword} className="self-start">
+              {isSavingPassword ? "Guardando..." : "Actualizar contraseña"}
+            </Button>
+          </form>
+        </Card>
+
+        <Card>
+          <h2 className="mb-4 text-lg font-bold">Apariencia</h2>
+          <Segmented
+            label="Tema"
+            value={theme}
+            options={[
+              { value: "light", label: "Claro" },
+              { value: "dark", label: "Oscuro" },
+            ]}
+            onChange={(value) => {
+              if (value !== theme) toggleTheme();
+            }}
+          />
+          <p className="mt-2 text-xs text-muted">También puedes cambiarlo desde el menú de tu cuenta.</p>
+        </Card>
+
+        <Card>
+          <h2 className="mb-4 text-lg font-bold">Cuenta y sesiones</h2>
+
+          <div className="mb-4 flex flex-col gap-3 border-b border-line pb-4">
+            <p className="text-sm text-muted">
+              Cierra la sesión en cualquier otro dispositivo o navegador donde hayas iniciado sesión, incluida esta.
+            </p>
+            <Button variant="secondary" onClick={handleLogoutAllDevices} disabled={isLoggingOutAll} className="self-start">
+              {isLoggingOutAll ? "Cerrando sesiones..." : "Cerrar sesión en todos los dispositivos"}
+            </Button>
+          </div>
+
+          <div className="flex flex-col gap-3">
+            <p className="text-sm text-muted">
+              Desactivar tu cuenta cerrará tu sesión y ocultará tu acceso. Tus datos no se eliminan de inmediato.
+              Se te pedirá tu contraseña para confirmarlo.
+            </p>
+            {showDeactivateForm ? (
+              <form onSubmit={handleDeactivate} className="flex flex-col gap-3">
+                <Field label="Confirma tu contraseña">
+                  {(props) => (
+                    <input
+                      {...props}
+                      type="password"
+                      value={deactivatePassword}
+                      onChange={(e) => setDeactivatePassword(e.target.value)}
+                      required
+                      autoFocus
+                      autoComplete="current-password"
+                      className={fieldClass}
+                    />
+                  )}
+                </Field>
+
+                {deactivateError && <p role="alert" className="text-sm font-semibold text-danger">{deactivateError}</p>}
+
+                <div className="flex flex-wrap gap-3">
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setShowDeactivateForm(false);
+                      setDeactivatePassword("");
+                      setDeactivateError(null);
+                    }}
+                  >
+                    Cancelar
+                  </Button>
+                  <Button type="submit" variant="danger" disabled={isDeactivating}>
+                    {isDeactivating ? "Desactivando..." : "Desactivar cuenta"}
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <Button variant="secondary" onClick={() => setShowDeactivateForm(true)} className="self-start text-danger">
+                Desactivar cuenta
+              </Button>
+            )}
+          </div>
+        </Card>
       </div>
     </div>
   );

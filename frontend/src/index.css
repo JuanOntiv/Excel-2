@@ -60,6 +60,8 @@
 /* Tokens del rediseño. Cambian de valor con .dark, así que `bg-card` no necesita variante `dark:`.
    Los tokens de @theme de arriba son los anteriores y conviven hasta migrar todas las pantallas. */
 :root {
+  /* Barras de desplazamiento y controles nativos siguen el tema. */
+  color-scheme: light;
   --canvas: #f1f2f2;
   --card: #ffffff;
   --ink: #17191c;
@@ -89,6 +91,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --canvas: #0f1012;
   --card: #1b1d20;
   --ink: #f3f4f4;

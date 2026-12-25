@@ -1,37 +1,54 @@
 import { useState, useEffect, useCallback } from "react";
-import { KeyRound, UserX, UserCheck, ShieldCheck } from "lucide-react";
+import { KeyRound, Plus, UserCheck, UserX } from "lucide-react";
 import { listUsers, deactivateUser, reactivateUser } from "../api/admin";
 import { AccountRecoveryModal } from "../components/admin/AccountRecoveryModal";
 import { NotificationBell } from "../components/notifications/NotificationBell";
+import { Button } from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
+import { EmptyState } from "../components/ui/EmptyState";
+import { ErrorState } from "../components/ui/ErrorState";
+import { PageHeader } from "../components/ui/PageHeader";
+import { Skeleton } from "../components/ui/Skeleton";
 import { useAuth } from "../context/AuthContextValue";
 import { useConfirm } from "../context/ConfirmContextValue";
+import { useNewMovement } from "../context/NewMovementContextValue";
 import { useToast } from "../context/ToastContextValue";
+import { useIsMobile } from "../hooks/useIsMobile";
 import type { User } from "../types";
 
 export default function Admin() {
   const { user: currentUser } = useAuth();
   const { toast } = useToast();
   const confirm = useConfirm();
+  const { openCreate } = useNewMovement();
+  const isMobile = useIsMobile();
   const [users, setUsers] = useState<User[]>([]);
   const [includeInactive, setIncludeInactive] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [recovering, setRecovering] = useState<User | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
 
-  const load = useCallback(async () => {
-    try {
-      setUsers(await listUsers(includeInactive));
-    } finally {
-      setIsLoading(false);
-    }
-  }, [includeInactive]);
+  const load = useCallback(
+    () =>
+      listUsers(includeInactive)
+        .then(
+          (data) => {
+            setUsers(data);
+            setLoadFailed(false);
+          },
+          () => setLoadFailed(true),
+        )
+        .finally(() => setIsLoading(false)),
+    [includeInactive],
+  );
 
   useEffect(() => {
     load();
   }, [load]);
 
   async function handleDeactivate(u: User) {
-    if (!(await confirm({ message: `¿Desactivar la cuenta de ${u.name}? No podrá iniciar sesión.`, tone: "danger" }))) return;
+    if (!(await confirm({ message: `¿Desactivar la cuenta de ${u.name}? No podrá iniciar sesión.`, confirmLabel: "Desactivar", tone: "danger" }))) return;
     setBusyId(u.id);
     try {
       await deactivateUser(u.id);
@@ -49,7 +66,7 @@ export default function Admin() {
     // Reactivar tambien es una accion administrativa sobre la cuenta de otra
     // persona: le devuelve el acceso. Faltaba la confirmacion que si tenia su
     // contraparte (desactivar).
-    if (!(await confirm({ message: `¿Reactivar la cuenta de ${u.name}? Volverá a poder iniciar sesión.` }))) return;
+    if (!(await confirm({ message: `¿Reactivar la cuenta de ${u.name}? Volverá a poder iniciar sesión.`, confirmLabel: "Reactivar" }))) return;
     setBusyId(u.id);
     try {
       await reactivateUser(u.id);
@@ -63,121 +80,170 @@ export default function Admin() {
     }
   }
 
-  return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-2">
-        <h1 className="text-xl sm:text-2xl font-semibold text-ink-light dark:text-ink-dark flex items-center gap-2">
-          <ShieldCheck size={22} className="text-accent shrink-0" />
-          Administración
-        </h1>
-        <div className="flex items-center gap-3 shrink-0">
-          {/* En móvil ya está la campana de MobileHeader; esta es solo para desktop. */}
-          <div className="hidden md:block">
-            <NotificationBell align="right" />
-          </div>
-          <label className="flex items-center gap-2 text-sm text-ink-muted-light dark:text-ink-muted-dark">
-            <input
-              type="checkbox"
-              checked={includeInactive}
-              onChange={(e) => { setIsLoading(true); setIncludeInactive(e.target.checked); }}
-              className="accent-accent"
-            />
-            Mostrar inactivos
-          </label>
-        </div>
+  function status(u: User) {
+    return (
+      <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold ${u.is_active ? "text-income" : "text-muted"}`}>
+        <span aria-hidden="true" className="h-2 w-2 rounded-full bg-current" />
+        {u.is_active ? "Activo" : "Inactivo"}
+      </span>
+    );
+  }
+
+  function badge(u: User) {
+    if (!u.is_admin) return null;
+    return (
+      <span className="ml-2 rounded-chip bg-chip px-2 py-0.5 text-xs font-semibold">
+        {u.id === currentUser?.id ? "Tú" : "Admin"}
+      </span>
+    );
+  }
+
+  function mail(u: User) {
+    return (
+      <>
+        {u.mail}
+        {/* El botón deshabilitado no explica nada en pantallas táctiles. */}
+        {!u.email_verified && <span className="block text-xs">Correo sin verificar</span>}
+      </>
+    );
+  }
+
+  function actions(u: User) {
+    const busy = busyId === u.id;
+    return (
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="secondary"
+          icon={<KeyRound size={18} />}
+          aria-label={`Recuperar cuenta de ${u.name}`}
+          title={u.email_verified ? "Enviar enlace de recuperación" : "Se requiere un correo verificado"}
+          disabled={!u.email_verified || busy}
+          onClick={() => setRecovering(u)}
+        >
+          Recuperar cuenta
+        </Button>
+        {u.is_active ? (
+          <Button
+            variant="secondary"
+            className="text-danger"
+            icon={<UserX size={18} />}
+            aria-label={`Desactivar a ${u.name}`}
+            disabled={u.is_admin || busy}
+            onClick={() => handleDeactivate(u)}
+          >
+            Desactivar
+          </Button>
+        ) : (
+          <Button
+            variant="secondary"
+            icon={<UserCheck size={18} />}
+            aria-label={`Reactivar a ${u.name}`}
+            disabled={busy}
+            onClick={() => handleReactivate(u)}
+          >
+            Reactivar
+          </Button>
+        )}
       </div>
+    );
+  }
 
-      <p className="text-sm text-ink-muted-light dark:text-ink-muted-dark mb-4">
-        Envía enlaces de recuperación a los correos verificados o administra el estado de las cuentas.
-      </p>
+  function list() {
+    if (users.length === 0) {
+      return (
+        <Card>
+          <EmptyState title="No hay usuarios que mostrar" />
+        </Card>
+      );
+    }
 
-      {isLoading ? (
-        <p className="text-ink-muted-light dark:text-ink-muted-dark">Cargando usuarios...</p>
-      ) : (
-        <div className="overflow-x-auto rounded-xl border border-line-light dark:border-line-dark bg-surface-elevated-light dark:bg-surface-elevated-dark">
-          <table className="w-full text-sm">
+    if (isMobile) {
+      return (
+        <ul className="flex flex-col gap-3">
+          {users.map((u) => (
+            <li key={u.id}>
+              <Card as="div" className="flex flex-col gap-2">
+                <p className="font-bold">
+                  {u.name}
+                  {badge(u)}
+                </p>
+                <p className="text-sm text-muted">{mail(u)}</p>
+                {status(u)}
+                {actions(u)}
+              </Card>
+            </li>
+          ))}
+        </ul>
+      );
+    }
+
+    return (
+      <Card>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
             <thead>
-              <tr className="border-b border-line-light dark:border-line-dark text-left text-ink-muted-light dark:text-ink-muted-dark">
-                <th className="px-4 py-3 font-medium">Nombre</th>
-                <th className="px-4 py-3 font-medium">Correo</th>
-                <th className="px-4 py-3 font-medium">Estado</th>
-                <th className="px-4 py-3 font-medium text-right">Acciones</th>
+              <tr className="whitespace-nowrap border-b border-line text-muted">
+                <th className="py-2 pr-4 font-semibold">Nombre</th>
+                <th className="py-2 pr-4 font-semibold">Correo</th>
+                <th className="py-2 pr-4 font-semibold">Estado</th>
+                <th className="py-2 font-semibold">Acciones</th>
               </tr>
             </thead>
             <tbody>
-              {users.map((u) => {
-                const isSelf = u.id === currentUser?.id;
-                const busy = busyId === u.id;
-
-                return (
-                  <tr key={u.id} className="border-b border-line-light dark:border-line-dark last:border-0">
-                    <td className="px-4 py-3 text-ink-light dark:text-ink-dark">
-                      <span className="flex items-center gap-2">
-                        {u.name}
-                        {u.is_admin && (
-                          <span className="text-xs px-1.5 py-0.5 rounded bg-accent/15 text-accent font-medium">
-                            {isSelf ? "Tú" : "Admin"}
-                          </span>
-                        )}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-ink-muted-light dark:text-ink-muted-dark">{u.mail}</td>
-                    <td className="px-4 py-3">
-                      {u.is_active ? (
-                        <span className="inline-flex items-center gap-1 text-positive">
-                          <span className="w-1.5 h-1.5 rounded-full bg-positive" /> Activo
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-ink-muted-light dark:text-ink-muted-dark">
-                          <span className="w-1.5 h-1.5 rounded-full bg-ink-muted-light dark:bg-ink-muted-dark" /> Inactivo
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center justify-end gap-2">
-                        <button
-                          onClick={() => setRecovering(u)}
-                          disabled={!u.email_verified || busy}
-                          title={u.email_verified ? "Enviar enlace de recuperación" : "Se requiere un correo verificado"}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-line-light dark:border-line-dark text-ink-light dark:text-ink-dark hover:border-accent hover:text-accent disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-line-light disabled:hover:text-ink-light"
-                        >
-                          <KeyRound size={15} />
-                          <span className="hidden sm:inline">Recuperar cuenta</span>
-                        </button>
-
-                        {u.is_active ? (
-                          <button
-                            onClick={() => handleDeactivate(u)}
-                            disabled={u.is_admin || busy}
-                            title="Desactivar cuenta"
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-negative/40 text-negative hover:bg-negative/10 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-                          >
-                            <UserX size={15} />
-                            <span className="hidden sm:inline">Desactivar</span>
-                          </button>
-                        ) : (
-                          <button
-                            onClick={() => handleReactivate(u)}
-                            disabled={busy}
-                            title="Reactivar cuenta"
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-positive/40 text-positive hover:bg-positive/10 disabled:opacity-40 disabled:cursor-not-allowed"
-                          >
-                            <UserCheck size={15} />
-                            <span className="hidden sm:inline">Reactivar</span>
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
+              {users.map((u) => (
+                <tr key={u.id} className="border-b border-line last:border-0">
+                  <td className="py-3 pr-4 font-semibold">
+                    {u.name}
+                    {badge(u)}
+                  </td>
+                  <td className="py-3 pr-4 text-muted">{mail(u)}</td>
+                  <td className="py-3 pr-4">{status(u)}</td>
+                  <td className="py-3">{actions(u)}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
-
-          {users.length === 0 && (
-            <p className="px-4 py-6 text-ink-muted-light dark:text-ink-muted-dark">No hay usuarios que mostrar.</p>
-          )}
         </div>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3 text-ink md:gap-4">
+      <PageHeader
+        title="Administración"
+        subtitle="Envía enlaces de recuperación a los correos verificados o administra el estado de las cuentas."
+        actions={
+          <>
+            <Button icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate()}>
+              Nuevo movimiento
+            </Button>
+            {/* En móvil la campana ya está en el encabezado. */}
+            <div className="hidden md:block">
+              <NotificationBell align="right" />
+            </div>
+          </>
+        }
+      />
+
+      <label className="flex min-h-11 items-center gap-2 self-start text-sm text-muted">
+        <input
+          type="checkbox"
+          checked={includeInactive}
+          onChange={(e) => { setIsLoading(true); setIncludeInactive(e.target.checked); }}
+          className="h-5 w-5 accent-ink"
+        />
+        Mostrar inactivos
+      </label>
+
+      {isLoading ? (
+        <Skeleton label="Cargando usuarios" className="h-64 rounded-card" />
+      ) : loadFailed ? (
+        <Card>
+          <ErrorState message="No se pudieron cargar los usuarios." onRetry={() => { setIsLoading(true); load(); }} />
+        </Card>
+      ) : (
+        list()
       )}
 
       {recovering && (

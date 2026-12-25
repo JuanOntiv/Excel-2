@@ -3,17 +3,19 @@ import { isAxiosError } from "axios";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Moon, Sun } from "lucide-react";
 import { useAuth } from "../context/AuthContextValue";
-import { useTheme } from "../context/ThemeContextValue";
-import { Logo, Wordmark } from "../components/brand/Logo";
+import { AuthLayout } from "../components/layout/AuthLayout";
+import { Button } from "../components/ui/Button";
+import { Field } from "../components/ui/Field";
+import { fieldClass } from "../components/ui/fieldClass";
 import { CaptchaWidget } from "../components/CaptchaWidget";
 import { captchaConfigured } from "../api/captcha";
 import { isRateLimited, rateLimitMessageFrom } from "../api/notify";
 
+const LINK = "inline-flex min-h-11 items-center text-sm font-semibold text-ink underline";
+
 export default function Login() {
   const { login } = useAuth();
-  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   // El interceptor de axios redirige aquí con ?session=expired cuando el
   // refresh token deja de ser válido (ver api/client.tsx); Settings redirige
@@ -79,89 +81,45 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-surface-light dark:bg-surface-dark text-ink-light dark:text-ink-dark px-4">
-      <button
-        onClick={toggleTheme}
-        aria-label={theme === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
-        className={`fixed top-4 right-4 w-9 h-9 rounded-lg flex items-center justify-center transition ${
-          theme === "dark"
-            ? "bg-amber-500/15 text-amber-500 hover:bg-amber-500/25"
-            : "bg-violet-500/15 text-violet-500 hover:bg-violet-500/25"
-        }`}
-      >
-        {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
-      </button>
-
-      <div className="w-full max-w-sm">
-        <Link to="/" className="flex flex-col items-center gap-2.5 mb-6">
-          <Logo size={44} />
-          <Wordmark />
-        </Link>
-
-        <div className="rounded-xl border border-line-light dark:border-line-dark bg-surface-elevated-light dark:bg-surface-elevated-dark p-6 sm:p-8">
-          <h1 className="text-2xl font-semibold mb-6 text-center">Iniciar sesión</h1>
-
-          {(sessionNotice || emailVerified) && !error && (
-            <div className="mb-4 rounded-lg border border-line-light dark:border-line-dark bg-surface-light dark:bg-surface-dark px-3 py-2 text-sm text-ink-muted-light dark:text-ink-muted-dark">
-              {sessionNotice ?? "Correo confirmado. Ya puedes iniciar sesión."}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-            <div>
-              <label htmlFor="mail" className="block text-sm font-medium mb-1">
-                Correo
-              </label>
-              <input
-                id="mail"
-                type="email"
-                value={mail}
-                onChange={(e) => setMail(e.target.value)}
-                required
-                className="w-full px-3 py-2 rounded-lg border border-line-light dark:border-line-dark bg-surface-light dark:bg-surface-dark focus:outline-none focus:ring-2 focus:ring-accent"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="password" className="block text-sm font-medium mb-1">
-                Contraseña
-              </label>
-              <input
-                id="password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                className="w-full px-3 py-2 rounded-lg border border-line-light dark:border-line-dark bg-surface-light dark:bg-surface-dark focus:outline-none focus:ring-2 focus:ring-accent"
-              />
-            </div>
-
-            {showCaptcha && (
-              <CaptchaWidget action="login" onToken={setCaptchaToken} resetSignal={captchaResetSignal} />
-            )}
-
-            {error && <p className="text-sm text-negative">{error}</p>}
-
-            <button
-              type="submit"
-              disabled={isSubmitting || captchaMissing}
-              className="mt-2 px-4 py-2 rounded-lg bg-accent text-white font-medium hover:opacity-90 transition disabled:opacity-50"
-            >
-              {isSubmitting ? "Ingresando..." : "Iniciar sesión"}
-            </button>
-          </form>
-          <Link to="/resend-verification" className="mt-4 inline-block text-sm font-medium text-accent underline">
-            Reenviar enlace de verificación
-          </Link>
-        </div>
-
-        <p className="text-sm text-ink-muted-light dark:text-ink-muted-dark mt-6 text-center">
-          ¿No tienes cuenta?{" "}
-          <Link to="/register" className="font-medium text-accent underline">
-            Crear cuenta
-          </Link>
+    <AuthLayout title="Iniciar sesión">
+      {(sessionNotice || emailVerified) && !error && (
+        <p className="mb-4 rounded-chip bg-chip px-3 py-2 text-sm">
+          {sessionNotice ?? "Correo confirmado. Ya puedes iniciar sesión."}
         </p>
-      </div>
-    </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <Field label="Correo">
+          {(props) => (
+            <input {...props} type="email" value={mail} onChange={(e) => setMail(e.target.value)} required className={fieldClass} />
+          )}
+        </Field>
+        <Field label="Contraseña">
+          {(props) => (
+            <input {...props} type="password" value={password} onChange={(e) => setPassword(e.target.value)} required className={fieldClass} />
+          )}
+        </Field>
+
+        {showCaptcha && (
+          <CaptchaWidget action="login" onToken={setCaptchaToken} resetSignal={captchaResetSignal} />
+        )}
+
+        {error && <p role="alert" className="text-sm font-semibold text-danger">{error}</p>}
+
+        <Button type="submit" disabled={isSubmitting || captchaMissing} className="mt-2">
+          {isSubmitting ? "Ingresando..." : "Iniciar sesión"}
+        </Button>
+      </form>
+
+      <Link to="/resend-verification" className={`mt-3 ${LINK}`}>
+        Reenviar enlace de verificación
+      </Link>
+      <p className="text-sm text-muted">
+        ¿No tienes cuenta?{" "}
+        <Link to="/register" className={LINK}>
+          Crear cuenta
+        </Link>
+      </p>
+    </AuthLayout>
   );
 }
