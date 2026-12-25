@@ -49,7 +49,7 @@ export default function Categories() {
     if (editing) {
       await store.update(editing.id, { name, type });
       const changes = {
-        ...(color !== categoryColor(editing.id, editing.color) && { color }),
+        ...(color !== categoryColor(editing) && { color }),
         ...(icon !== (editing.icon ?? null) && { icon }),
       };
       if (Object.keys(changes).length > 0) await store.setPreference(editing.id, changes);
@@ -129,7 +129,7 @@ export default function Categories() {
                 </div>
                 <div className="ml-auto flex">
                   <ColorPickerButton
-                    value={categoryColor(c.id, c.color)}
+                    value={categoryColor(c)}
                     onChange={(color) => handleColorChange(c, color)}
                     title={`Cambiar color de ${c.name}`}
                   />

@@ -6,7 +6,7 @@ import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { Field } from "../ui/Field";
 import { fieldClass } from "../ui/fieldClass";
-import { categoryColor } from "../../utils/categoryColor";
+import { categoryColor, fallbackCategoryColor } from "../../utils/categoryColor";
 import type { Category, CategoryType } from "../../types";
 
 interface Props {
@@ -18,7 +18,7 @@ interface Props {
 export function CategoryFormModal({ category, onClose, onSubmit }: Props) {
   const [name, setName] = useState(category?.name ?? "");
   const [type, setType] = useState<CategoryType>(category?.type ?? "expense");
-  const [color, setColor] = useState(categoryColor(category?.id ?? "new-category", category?.color));
+  const [color, setColor] = useState(category ? categoryColor(category) : fallbackCategoryColor("new-category"));
   const [icon, setIcon] = useState(category?.icon ?? null);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);

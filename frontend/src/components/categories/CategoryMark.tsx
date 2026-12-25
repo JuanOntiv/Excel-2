@@ -11,7 +11,7 @@ interface CategoryMarkProps {
 // Decorativo: el nombre de la categoría siempre va escrito al lado.
 export function CategoryMark({ category, size = 42 }: CategoryMarkProps) {
   const icon = category ? categoryIcon(category) : null;
-  const color = category ? categoryColor(category.id, category.color) : null;
+  const color = category ? categoryColor(category) : null;
   return (
     <span
       aria-hidden="true"

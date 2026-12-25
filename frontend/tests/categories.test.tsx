@@ -56,7 +56,14 @@ describe("paleta", () => {
   });
 
   it("un color ya guardado no cambia", () => {
-    expect(categoryColor("x", "#ec4899")).toBe("#ec4899");
+    expect(categoryColor(category("Salud", { color: "#ec4899" }))).toBe("#ec4899");
+  });
+
+  it("las de Finsy tienen color propio y distinto; una tuya con el mismo nombre, no", () => {
+    const names = ["Salario", "Freelance", "Inversiones", "Otro ingreso", "Comida", "Transporte", "Vivienda", "Servicios",
+      "Salud", "Entretenimiento", "Viajes", "Educación", "Vestimenta", "Otro gasto"];
+    expect(new Set(names.map((n) => categoryColor(category(n)))).size).toBe(names.length);
+    expect(categoryColor(category("Salud", { id: "s", user_id: "u" }))).toBe(fallbackCategoryColor("s"));
   });
 });
 
