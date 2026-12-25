@@ -52,7 +52,7 @@ export function WalletRuleFormModal({ rule, onClose, onSubmit }: Props) {
     } else if (ruleType === "TransactionType") {
       payload.transaction_type = transactionType;
     } else if (ruleType === "Keyword") {
-      if (!keyword.trim()) return setError("Escribe una palabra clave.");
+      if (!keyword.trim()) return setError("Escribe lo que dice el concepto.");
       payload.keyword = keyword.trim();
     } else if (ruleType === "DateRange") {
       if (!dateFrom || !dateTo) return setError("Completa ambas fechas.");

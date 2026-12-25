@@ -173,9 +173,12 @@ describe("movimientos", () => {
   it("mientras descarga el botón lo anuncia", async () => {
     vi.mocked(exportTransactions).mockReturnValueOnce(new Promise(() => {}));
     const user = show();
+    const announcer = screen.getByRole("button", { name: "Descargar" }).parentElement!.querySelector('[role="status"]')!;
+    expect(announcer).toBeEmptyDOMElement();
     await user.click(screen.getByRole("button", { name: "Descargar" }));
     await user.click(screen.getByRole("button", { name: "CSV" }));
     expect(screen.getByRole("button", { name: "Descargando..." })).toBeDisabled();
+    expect(announcer).toHaveTextContent("Descargando...");
   });
 
   it("eliminar pide confirmación y cancelar no elimina", async () => {

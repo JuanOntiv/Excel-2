@@ -49,6 +49,8 @@ export function ExportMenu({ onExport }: { onExport: (format: Format) => Promise
       >
         <span className="hidden sm:inline">{busy ? "Descargando..." : "Descargar"}</span>
       </Button>
+      {/* Siempre montado: un lector de pantalla solo anuncia cambios en regiones que ya existen. */}
+      <span role="status" className="sr-only">{busy ? "Descargando..." : ""}</span>
       {open && (
         // En móvil el botón queda a la izquierda de la fila: el panel abre hacia la derecha.
         <div className="absolute left-0 z-20 mt-2 flex w-40 flex-col rounded-control border border-line bg-card p-1 shadow-xl md:right-0 md:left-auto">
