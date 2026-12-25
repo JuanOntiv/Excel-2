@@ -125,7 +125,7 @@ export default function Wallets() {
         title="Carteras"
         actions={
           <>
-            <Button variant="secondary" icon={<WalletIcon size={18} />} onClick={() => setForm({ wallet: null })}>
+            <Button variant="surface" icon={<WalletIcon size={18} />} onClick={() => setForm({ wallet: null })}>
               Nueva cartera
             </Button>
             <Button className="max-md:hidden" icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate()}>

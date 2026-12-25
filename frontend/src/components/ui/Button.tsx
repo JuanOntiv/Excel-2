@@ -1,10 +1,12 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
-type Variant = "primary" | "secondary" | "danger" | "ghost";
+type Variant = "primary" | "secondary" | "surface" | "danger" | "ghost";
 
 const VARIANTS: Record<Variant, string> = {
   primary: "bg-hero text-white dark:bg-lime dark:text-on-accent",
   secondary: "bg-chip text-ink",
+  // Secundario directamente sobre el fondo de la página, donde `chip` no se distingue en claro.
+  surface: "bg-card text-ink dark:bg-chip",
   danger: "bg-danger text-white dark:text-on-accent",
   ghost: "text-ink hover:bg-chip",
 };

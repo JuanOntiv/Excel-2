@@ -131,6 +131,7 @@ export default function Movements() {
 
       <div className="flex flex-wrap items-end justify-between gap-3">
         <Segmented
+          surface
           label="Tipo de movimiento"
           value={type}
           options={VIEWS}

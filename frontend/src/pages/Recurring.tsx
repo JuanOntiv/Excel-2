@@ -156,7 +156,7 @@ export default function Recurring() {
         title="Recurrentes"
         actions={
           <>
-            <Button variant="secondary" icon={<Repeat size={18} />} onClick={() => setForm({ recurring: null })}>
+            <Button variant="surface" icon={<Repeat size={18} />} onClick={() => setForm({ recurring: null })}>
               Nueva recurrencia
             </Button>
             <Button className="max-md:hidden" icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate()}>

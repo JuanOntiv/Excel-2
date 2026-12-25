@@ -168,7 +168,7 @@ export default function Categories() {
         title="Categorías"
         actions={
           <>
-            <Button variant="secondary" icon={<Tag size={18} />} onClick={() => setForm({ category: null })}>
+            <Button variant="surface" icon={<Tag size={18} />} onClick={() => setForm({ category: null })}>
               Nueva categoría
             </Button>
             <Button className="max-md:hidden" icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate()}>

@@ -40,7 +40,7 @@ export function ExportMenu({ onExport }: { onExport: (format: Format) => Promise
   return (
     <div ref={ref} className="relative">
       <Button
-        variant="secondary"
+        variant="surface"
         icon={<Download size={18} />}
         aria-label={busy ? "Descargando..." : "Descargar"}
         aria-expanded={open}

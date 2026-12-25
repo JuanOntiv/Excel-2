@@ -13,7 +13,7 @@ export function MovementsTabs() {
 
   return (
     <div className="md:hidden">
-      <Segmented label="Secciones de movimientos" value={pathname} options={TABS} onChange={(to) => navigate(to)} />
+      <Segmented surface label="Secciones de movimientos" value={pathname} options={TABS} onChange={(to) => navigate(to)} />
     </div>
   );
 }

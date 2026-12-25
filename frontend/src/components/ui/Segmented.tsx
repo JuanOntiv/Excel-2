@@ -4,11 +4,13 @@ interface SegmentedProps<T extends string> {
   options: { value: T; label: string }[];
   onChange: (v: T) => void;
   disabled?: boolean;
+  /** Sobre el fondo de la página, no dentro de una tarjeta. */
+  surface?: boolean;
 }
 
-export function Segmented<T extends string>({ label, value, options, onChange, disabled }: SegmentedProps<T>) {
+export function Segmented<T extends string>({ label, value, options, onChange, disabled, surface }: SegmentedProps<T>) {
   return (
-    <div role="group" aria-label={label} className="inline-flex max-w-full flex-wrap gap-1 rounded-control bg-chip p-1">
+    <div role="group" aria-label={label} className={`inline-flex max-w-full flex-wrap gap-1 rounded-control p-1 ${surface ? "bg-card dark:bg-chip" : "bg-chip"}`}>
       {options.map((option) => (
         <button
           key={option.value}

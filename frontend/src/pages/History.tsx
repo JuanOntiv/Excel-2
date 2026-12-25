@@ -156,7 +156,7 @@ function groupByDay(logs: ActivityLog[]): [string, ActivityLog[]][] {
   return [...days];
 }
 
-const PAGE_BUTTON = "inline-flex h-11 w-11 items-center justify-center rounded-control bg-chip disabled:opacity-40";
+const PAGE_BUTTON = "inline-flex h-11 w-11 items-center justify-center rounded-control bg-card dark:bg-chip disabled:opacity-40";
 
 export default function History() {
   const [logs, setLogs] = useState<ActivityLog[]>([]);

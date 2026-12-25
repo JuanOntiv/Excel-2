@@ -118,7 +118,7 @@ function Detail({ wallet }: { wallet: Wallet }) {
         actions={
           <>
             <ExportMenu onExport={handleExport} />
-            <Button variant="secondary" icon={<Pencil size={18} />} onClick={() => setEditing(true)}>
+            <Button variant="surface" icon={<Pencil size={18} />} onClick={() => setEditing(true)}>
               Editar cartera
             </Button>
             <Button className="max-md:hidden" icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate({ walletId: scope })}>

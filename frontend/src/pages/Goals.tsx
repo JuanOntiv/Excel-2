@@ -105,7 +105,7 @@ export default function Goals() {
         title="Metas"
         actions={
           <>
-            <Button variant="secondary" icon={<Target size={18} />} onClick={() => setForm({ goal: null })}>
+            <Button variant="surface" icon={<Target size={18} />} onClick={() => setForm({ goal: null })}>
               Nueva meta
             </Button>
             <Button className="max-md:hidden" icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate()}>

@@ -11,7 +11,7 @@ export function AuthLayout({ title, children }: { title: string; children: React
     <div className="grid min-h-dvh grid-cols-1 bg-canvas text-ink md:grid-cols-2">
       <div className="flex min-w-0 flex-col px-4 py-4">
         <div className="self-end">
-          <ThemeToggle />
+          <ThemeToggle surface />
         </div>
         <main className="m-auto flex w-full max-w-sm flex-col gap-4 py-6">
           <Link to="/" aria-label={`Inicio de ${APP_NAME}`} className="flex min-h-11 items-center gap-2.5 self-center">
