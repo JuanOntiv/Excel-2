@@ -102,7 +102,7 @@ export default function Admin() {
     return (
       <>
         {u.mail}
-        {/* El botón deshabilitado no explica nada en pantallas táctiles. */}
+        {/* Explica por qué falta «Recuperar cuenta». */}
         {!u.email_verified && <span className="block text-xs">Correo sin verificar</span>}
       </>
     );
@@ -112,20 +112,23 @@ export default function Admin() {
     const busy = busyId === u.id;
     return (
       <div className="flex flex-wrap gap-2">
-        <Button
-          variant="secondary"
-          icon={<KeyRound size={18} />}
-          aria-label={`Recuperar cuenta de ${u.name}`}
-          title={u.email_verified ? "Enviar enlace de recuperación" : "Se requiere un correo verificado"}
-          disabled={!u.email_verified || busy}
-          onClick={() => setRecovering(u)}
-        >
-          Recuperar cuenta
-        </Button>
+        {/* Sin correo verificado no hay a dónde enviar el enlace; la fila ya lo dice. */}
+        {u.email_verified && (
+          <Button
+            variant="secondary"
+            icon={<KeyRound size={18} />}
+            aria-label={`Recuperar cuenta de ${u.name}`}
+            title="Enviar enlace de recuperación"
+            disabled={busy}
+            onClick={() => setRecovering(u)}
+          >
+            Recuperar cuenta
+          </Button>
+        )}
         {u.is_active ? (
           <Button
             variant="secondary"
-            className="text-danger"
+            className="text-danger!"
             icon={<UserX size={18} />}
             aria-label={`Desactivar a ${u.name}`}
             disabled={u.is_admin || busy}
@@ -168,8 +171,10 @@ export default function Admin() {
                   {badge(u)}
                 </p>
                 <p className="text-sm text-muted">{mail(u)}</p>
-                {status(u)}
-                {actions(u)}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {status(u)}
+                  {actions(u)}
+                </div>
               </Card>
             </li>
           ))}
