@@ -29,7 +29,7 @@ export function TopCategories({ totals, categories, className = "" }: TopCategor
                     <span className="whitespace-nowrap">{formatCurrencyShort(total)}</span>
                   </div>
                   <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-track">
-                    <div className="h-full rounded-full bg-ink dark:bg-lime" style={{ width: `${(total / top[0].total) * 100}%` }} />
+                    <div className="h-full rounded-full bg-ink dark:bg-(--series-out)" style={{ width: `${(total / top[0].total) * 100}%` }} />
                   </div>
                 </div>
               </li>

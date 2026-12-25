@@ -52,7 +52,7 @@ export function Sidebar() {
             title={label}
             className={({ isActive }) =>
               `flex min-h-11 shrink-0 items-center justify-center gap-3 rounded-control text-sm font-semibold min-[68.75rem]:justify-start min-[68.75rem]:px-3 ${
-                isActive ? "bg-hero text-white" : "text-muted hover:bg-chip hover:text-ink"
+                isActive ? "bg-hero text-white dark:bg-ink dark:text-card" : "text-muted hover:bg-chip hover:text-ink"
               }`
             }
           >
