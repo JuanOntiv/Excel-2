@@ -126,3 +126,8 @@ export function formatCurrency(amount: number): string {
   }).format(Math.abs(amount));
   return (amount < 0 ? "-$" : "$") + formatted;
 }
+
+// Para las cifras grandes: omite los centavos solo si son cero.
+export function formatCurrencyShort(amount: number): string {
+  return formatCurrency(amount).replace(/\.00$/, "");
+}

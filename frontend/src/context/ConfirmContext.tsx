@@ -1,5 +1,7 @@
 import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
+import { Button } from "../components/ui/Button";
+import { Dialog } from "../components/ui/Dialog";
 
 export interface ConfirmOptions {
   title?: string;
@@ -36,33 +38,21 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     <ConfirmContext.Provider value={confirm}>
       {children}
       {pending && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-          <div className="w-full max-w-sm rounded-xl bg-surface-elevated-light dark:bg-surface-elevated-dark border border-line-light dark:border-line-dark p-6">
-            <h2 className="text-lg font-semibold text-ink-light dark:text-ink-dark mb-2">
-              {pending.title ?? "Confirmar"}
-            </h2>
-            <p className="text-sm text-ink-muted-light dark:text-ink-muted-dark mb-5">{pending.message}</p>
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={() => handle(false)}
-                autoFocus
-                className="flex-1 px-4 py-2 rounded-lg border border-line-light dark:border-line-dark text-ink-light dark:text-ink-dark"
-              >
-                {pending.cancelLabel ?? "Cancelar"}
-              </button>
-              <button
-                type="button"
-                onClick={() => handle(true)}
-                className={`flex-1 px-4 py-2 rounded-lg font-medium text-white hover:opacity-90 ${
-                  pending.tone === "danger" ? "bg-negative" : "bg-accent"
-                }`}
-              >
-                {pending.confirmLabel ?? "Confirmar"}
-              </button>
-            </div>
+        <Dialog title={pending.title ?? "Confirmar"} onClose={() => handle(false)}>
+          <p className="mb-5 text-sm text-muted">{pending.message}</p>
+          <div className="flex gap-3">
+            <Button variant="secondary" className="flex-1" autoFocus onClick={() => handle(false)}>
+              {pending.cancelLabel ?? "Cancelar"}
+            </Button>
+            <Button
+              variant={pending.tone === "danger" ? "danger" : "primary"}
+              className="flex-1"
+              onClick={() => handle(true)}
+            >
+              {pending.confirmLabel ?? "Confirmar"}
+            </Button>
           </div>
-        </div>
+        </Dialog>
       )}
     </ConfirmContext.Provider>
   );
