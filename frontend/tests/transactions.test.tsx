@@ -204,14 +204,67 @@ describe("nuevo movimiento desde cualquier pantalla", () => {
     expect(toast.success).toHaveBeenCalledWith("Movimiento actualizado");
   });
 
-  it("al editar conserva una categoría oculta o que ya no está disponible", async () => {
+  it("al editar conserva una categoría oculta", async () => {
     mock.onPatch("/transactions/tx").reply(200, transaction);
-    const user = renderProvider([salary, { ...category, id: "other", name: "Casa" }]);
+    const user = renderProvider([{ ...category, is_hidden: true }, salary]);
     await user.click(screen.getByRole("button", { name: "abrir edición" }));
     expect(fields().category).toHaveValue("cat");
     await user.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(mock.history.patch).toHaveLength(1));
     expect(JSON.parse(mock.history.patch[0].data)).toMatchObject({ category_id: "cat" });
+  });
+
+  it("al editar pide otra categoría si la anterior ya no existe", async () => {
+    mock.onPatch("/transactions/tx").reply(200, transaction);
+    const user = renderProvider([salary, { ...category, id: "other", name: "Casa" }]);
+    await user.click(screen.getByRole("button", { name: "abrir edición" }));
+    expect(fields().category).toHaveValue("");
+    expect(screen.getByText("La categoría de este movimiento ya no existe. Elige otra.")).toBeInTheDocument();
+    fireEvent.submit(fields().name.closest("form")!);
+    expect(mock.history.patch).toHaveLength(0);
+    await user.selectOptions(fields().category, "other");
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(mock.history.patch).toHaveLength(1));
+    expect(JSON.parse(mock.history.patch[0].data)).toMatchObject({ category_id: "other" });
+  });
+
+  it("al borrar la descripción la envía vacía", async () => {
+    mock.onPatch("/transactions/tx").reply(200, transaction);
+    const user = renderProvider();
+    await user.click(screen.getByRole("button", { name: "abrir edición" }));
+    await user.clear(fields().description);
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(mock.history.patch).toHaveLength(1));
+    expect(JSON.parse(mock.history.patch[0].data)).toHaveProperty("description", "");
+  });
+
+  it("una descripción que ya estaba vacía no se envía", async () => {
+    mock.onPatch("/transactions/tx").reply(200, transaction);
+    const onClose = renderForm({ ...transaction, description: null });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(JSON.parse(mock.history.patch[0].data)).not.toHaveProperty("description");
+  });
+
+  it("si la cartera del movimiento ya no existe, muestra y envía General", async () => {
+    mock.onPatch("/transactions/tx").reply(200, transaction);
+    const user = renderProvider();
+    useWalletsStore.setState({ items: [{ ...wallet, id: "general", name: "General", is_default: true }] });
+    await user.click(screen.getByRole("button", { name: "abrir edición" }));
+    expect(fields().wallet).toHaveValue("");
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(mock.history.patch).toHaveLength(1));
+    expect(JSON.parse(mock.history.patch[0].data)).toHaveProperty("wallet_id", null);
+  });
+
+  it("mientras cargan las carteras y categorías conserva las del movimiento", async () => {
+    mock.onPatch("/transactions/tx").reply(200, transaction);
+    const user = renderProvider([]);
+    useWalletsStore.setState({ items: [], status: "loading" });
+    await user.click(screen.getByRole("button", { name: "abrir edición" }));
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(mock.history.patch).toHaveLength(1));
+    expect(JSON.parse(mock.history.patch[0].data)).toMatchObject({ wallet_id: "wallet", category_id: "cat" });
   });
 
   it("no ofrece categorías ocultas al crear", async () => {

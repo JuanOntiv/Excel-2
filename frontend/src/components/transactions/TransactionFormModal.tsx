@@ -51,14 +51,18 @@ export function TransactionFormModal({ initialType, categories, wallets, default
   const options = categories.filter(
     (c) => (c.type === type || c.type === "both") && (!c.is_hidden || c.id === transaction?.category_id)
   );
-  // Al editar, la categoría guardada se respeta aunque ya no esté en la lista.
-  const keepsMissing =
-    !!transaction && selectedCategoryId === transaction.category_id && !options.some((c) => c.id === selectedCategoryId);
+  const isOwnCategory = !!transaction && selectedCategoryId === transaction.category_id;
+  const isListed = options.some((c) => c.id === selectedCategoryId);
+  // Sin categorías todavía no se sabe si falta: se conserva la del movimiento.
+  const isLoadingOwn = isOwnCategory && categories.length === 0;
+  // Borrada: el backend la rechaza (las ocultas sí las acepta), así que hay que elegir otra.
+  const isGone = isOwnCategory && !isListed && categories.length > 0;
   // Derivada: al cambiar de tipo nunca se envía una categoría del otro.
-  const categoryId =
-    keepsMissing || options.some((c) => c.id === selectedCategoryId) ? selectedCategoryId : options[0]?.id ?? "";
+  const categoryId = isListed || isLoadingOwn ? selectedCategoryId : isGone ? "" : options[0]?.id ?? "";
   // La cartera General contiene todo y no se asigna a mano.
   const assignableWallets = wallets.filter((w) => !w.is_default);
+  // Con las carteras cargadas (siempre existe General), una que ya no está se descarta.
+  const selectedWalletId = wallets.length > 0 && !assignableWallets.some((w) => w.id === walletId) ? "" : walletId;
 
   function close() {
     // Mientras guarda no se cierra: si falla, los datos deben seguir aquí.
@@ -89,11 +93,12 @@ export function TransactionFormModal({ initialType, categories, wallets, default
       // podría sacar un movimiento de su cartera al editarlo.
       await onSubmit({
         name,
-        description: description || undefined,
+        // Al editar, "" borra la anterior; omitirla la dejaría como estaba.
+        description: description || (transaction?.description ? "" : undefined),
         amount: parsedAmount,
         date,
         category_id: categoryId,
-        wallet_id: walletId || null,
+        wallet_id: selectedWalletId || null,
         type,
       });
       onClose();
@@ -124,11 +129,13 @@ export function TransactionFormModal({ initialType, categories, wallets, default
           {(props) => <input {...props} required value={name} onChange={(e) => setName(e.target.value)} className={fieldClass} />}
         </Field>
 
-        <Field label="Categoría" error={errors.category}>
+        <Field label="Categoría"
+          error={isGone ? "La categoría de este movimiento ya no existe. Elige otra." : errors.category}>
           {(props) => (
             <select {...props} required value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={fieldClass}>
-              {keepsMissing && <option value={categoryId}>Categoría no disponible</option>}
-              {!keepsMissing && options.length === 0 && <option value="">Sin categorías disponibles</option>}
+              {isLoadingOwn && <option value={categoryId}>Cargando categorías...</option>}
+              {isGone && options.length > 0 && <option value="">Elige una categoría</option>}
+              {!isLoadingOwn && options.length === 0 && <option value="">Sin categorías disponibles</option>}
               {options.map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
@@ -142,7 +149,7 @@ export function TransactionFormModal({ initialType, categories, wallets, default
 
         <Field label="Cartera">
           {(props) => (
-            <select {...props} value={walletId} onChange={(e) => setWalletId(e.target.value)} className={fieldClass}>
+            <select {...props} value={selectedWalletId} onChange={(e) => setWalletId(e.target.value)} className={fieldClass}>
               <option value="">General (sin cartera específica)</option>
               {assignableWallets.map((w) => (
                 <option key={w.id} value={w.id}>{w.name}</option>
