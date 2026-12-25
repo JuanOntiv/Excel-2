@@ -38,8 +38,8 @@ test("la próxima ejecución se muestra en su mismo día", () => {
     <RecurringList items={[recurring]} categories={[]} onEdit={vi.fn()} onPause={vi.fn()}
       onResume={vi.fn()} onCancel={vi.fn()} onExecuteNow={vi.fn()} />,
   );
-  expect(screen.getAllByText("23/12/2026").length).toBeGreaterThan(0);
-  expect(screen.queryByText("22/12/2026")).not.toBeInTheDocument();
+  expect(screen.getAllByText("23 dic").length).toBeGreaterThan(0);
+  expect(screen.queryByText("22 dic")).not.toBeInTheDocument();
 });
 
 test("los periodos terminan en el día local", () => {
