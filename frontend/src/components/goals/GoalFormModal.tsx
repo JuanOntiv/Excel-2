@@ -106,12 +106,12 @@ export function GoalFormModal({ goal, onClose, onSubmit }: Props) {
           )}
         </Field>
         <div className="grid grid-cols-1 gap-4 min-[26rem]:grid-cols-2">
-        <Field label="Desde">
-          {(props) => <input {...props} type="date" required value={startDate} onChange={(e) => setStartDate(e.target.value)} className={fieldClass} />}
-        </Field>
-        <Field label="Hasta">
-          {(props) => <input {...props} type="date" required value={endDate} onChange={(e) => setEndDate(e.target.value)} className={fieldClass} />}
-        </Field>
+          <Field label="Desde">
+            {(props) => <input {...props} type="date" required value={startDate} onChange={(e) => setStartDate(e.target.value)} className={fieldClass} />}
+          </Field>
+          <Field label="Hasta">
+            {(props) => <input {...props} type="date" required value={endDate} onChange={(e) => setEndDate(e.target.value)} className={fieldClass} />}
+          </Field>
         </div>
         <Field label="Cartera (opcional)">
           {(props) => (

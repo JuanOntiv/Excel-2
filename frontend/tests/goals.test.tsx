@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MockAdapter from "axios-mock-adapter";
+import { readFileSync } from "node:fs";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "../src/api/client";
@@ -124,6 +125,20 @@ describe("pantalla de metas", () => {
     unmount();
     show(goals);
     expect(screen.getByRole("button", { name: "Cerrar meta" })).toBeInTheDocument();
+  });
+
+  // jsdom no pinta el anillo: se evalúan las reglas de index.css sobre el DOM real.
+  it.each(["Cerrar meta", "Dejarla abierta"])("el anillo de «%s» sobre la tarjeta lima usa el color del texto", (name) => {
+    show([limit("Antojos", -200)]);
+    const button = screen.getByRole("button", { name });
+    expect(button.closest(".bg-lime")).not.toBeNull();
+    const rules = [...readFileSync("src/index.css", "utf8").matchAll(/^ *(\S.*?) :focus-visible \{\s*outline-color: var\((--[\w-]+)\)/gm)];
+    // Cada nivel de anidamiento suma especificidad: gana la regla con más niveles.
+    const levels = (scope: string) => scope.replace(/:is\([^)]*\)/g, "x").split(" ").length;
+    const matching = rules
+      .filter(([, scope]) => button.matches(`${scope} *`))
+      .sort((a, b) => levels(a[1]) - levels(b[1]));
+    expect(matching.at(-1)?.[2]).toBe("--ink");
   });
 
   it("cerrar pide confirmación con su verbo y cierra en el servidor", async () => {

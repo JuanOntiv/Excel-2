@@ -150,6 +150,11 @@
   :is(.bg-lime, .bg-gold) :focus-visible {
     outline-color: var(--on-accent);
   }
+
+  /* Una tarjeta normal dentro de una de color (p. ej. un aviso) recupera el anillo del texto. */
+  :is(.bg-hero, .bg-wine, .bg-lime, .bg-gold) .bg-card :focus-visible {
+    outline-color: var(--ink);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
