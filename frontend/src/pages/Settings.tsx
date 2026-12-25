@@ -181,41 +181,59 @@ export default function Settings() {
       />
 
       <div className="grid grid-cols-1 items-start gap-3 md:gap-4 lg:grid-cols-2">
-        <Card>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-bold">Perfil</h2>
-            <div className="flex flex-wrap items-center gap-2">
-              {user?.is_admin && (
-                <span className="flex items-center gap-1 rounded-chip bg-chip px-2 py-1 text-xs font-semibold">
-                  <ShieldCheck size={14} aria-hidden="true" />
-                  Administrador
-                </span>
-              )}
-              {user?.created_at && (
-                <span className="text-xs text-muted">
-                  Miembro desde {new Date(user.created_at).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })}
-                </span>
-              )}
+        <div className="flex flex-col gap-3 md:gap-4">
+          <Card>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-bold">Perfil</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                {user?.is_admin && (
+                  <span className="flex items-center gap-1 rounded-chip bg-chip px-2 py-1 text-xs font-semibold">
+                    <ShieldCheck size={14} aria-hidden="true" />
+                    Administrador
+                  </span>
+                )}
+                {user?.created_at && (
+                  <span className="text-xs text-muted">
+                    Miembro desde {new Date(user.created_at).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })}
+                  </span>
+                )}
+              </div>
             </div>
-          </div>
-          <form onSubmit={handleProfileSubmit} className="flex flex-col gap-4">
-            <Field label="Nombre">
-              {(props) => <input {...props} value={name} onChange={(e) => setName(e.target.value)} required className={fieldClass} />}
-            </Field>
-            <Field
-              label="Correo"
-              hint={user?.email_verified && mail !== user.mail ? "Cambiar el correo deshabilita la recuperación por enlace." : undefined}
-            >
-              {(props) => <input {...props} type="email" value={mail} onChange={(e) => setMail(e.target.value)} required className={fieldClass} />}
-            </Field>
+            <form onSubmit={handleProfileSubmit} className="flex flex-col gap-4">
+              <Field label="Nombre">
+                {(props) => <input {...props} value={name} onChange={(e) => setName(e.target.value)} required className={fieldClass} />}
+              </Field>
+              <Field
+                label="Correo"
+                hint={user?.email_verified && mail !== user.mail ? "Cambiar el correo deshabilita la recuperación por enlace." : undefined}
+              >
+                {(props) => <input {...props} type="email" value={mail} onChange={(e) => setMail(e.target.value)} required className={fieldClass} />}
+              </Field>
 
-            {profileError && <p role="alert" className="text-sm font-semibold text-danger">{profileError}</p>}
+              {profileError && <p role="alert" className="text-sm font-semibold text-danger">{profileError}</p>}
 
-            <Button type="submit" disabled={isSavingProfile} className="self-start">
-              {isSavingProfile ? "Guardando..." : "Guardar cambios"}
-            </Button>
-          </form>
-        </Card>
+              <Button type="submit" disabled={isSavingProfile} className="self-start">
+                {isSavingProfile ? "Guardando..." : "Guardar cambios"}
+              </Button>
+            </form>
+          </Card>
+
+          <Card>
+            <h2 className="mb-4 text-lg font-bold">Apariencia</h2>
+            <Segmented
+              label="Tema"
+              value={theme}
+              options={[
+                { value: "light", label: "Claro" },
+                { value: "dark", label: "Oscuro" },
+              ]}
+              onChange={(value) => {
+                if (value !== theme) toggleTheme();
+              }}
+            />
+            <p className="mt-2 text-xs text-muted">También puedes cambiarlo desde el menú de tu cuenta.</p>
+          </Card>
+        </div>
 
         <Card>
           <h2 className="mb-4 text-lg font-bold">Contraseña</h2>
@@ -261,79 +279,65 @@ export default function Settings() {
           </form>
         </Card>
 
-        <Card>
-          <h2 className="mb-4 text-lg font-bold">Apariencia</h2>
-          <Segmented
-            label="Tema"
-            value={theme}
-            options={[
-              { value: "light", label: "Claro" },
-              { value: "dark", label: "Oscuro" },
-            ]}
-            onChange={(value) => {
-              if (value !== theme) toggleTheme();
-            }}
-          />
-          <p className="mt-2 text-xs text-muted">También puedes cambiarlo desde el menú de tu cuenta.</p>
-        </Card>
-
-        <Card>
+        <Card className="lg:col-span-2">
           <h2 className="mb-4 text-lg font-bold">Cuenta y sesiones</h2>
 
-          <div className="mb-4 flex flex-col gap-3 border-b border-line pb-4">
-            <p className="text-sm text-muted">
-              Cierra la sesión en cualquier otro dispositivo o navegador donde hayas iniciado sesión, incluida esta.
-            </p>
-            <Button variant="secondary" onClick={handleLogoutAllDevices} disabled={isLoggingOutAll} className="self-start">
-              {isLoggingOutAll ? "Cerrando sesiones..." : "Cerrar sesión en todos los dispositivos"}
-            </Button>
-          </div>
-
-          <div className="flex flex-col gap-3">
-            <p className="text-sm text-muted">
-              Desactivar tu cuenta cerrará tu sesión y ocultará tu acceso. Tus datos no se eliminan de inmediato.
-              Se te pedirá tu contraseña para confirmarlo.
-            </p>
-            {showDeactivateForm ? (
-              <form onSubmit={handleDeactivate} className="flex flex-col gap-3">
-                <Field label="Confirma tu contraseña">
-                  {(props) => (
-                    <input
-                      {...props}
-                      type="password"
-                      value={deactivatePassword}
-                      onChange={(e) => setDeactivatePassword(e.target.value)}
-                      required
-                      autoFocus
-                      autoComplete="current-password"
-                      className={fieldClass}
-                    />
-                  )}
-                </Field>
-
-                {deactivateError && <p role="alert" className="text-sm font-semibold text-danger">{deactivateError}</p>}
-
-                <div className="flex flex-wrap gap-3">
-                  <Button
-                    variant="secondary"
-                    onClick={() => {
-                      setShowDeactivateForm(false);
-                      setDeactivatePassword("");
-                      setDeactivateError(null);
-                    }}
-                  >
-                    Cancelar
-                  </Button>
-                  <Button type="submit" variant="danger" disabled={isDeactivating}>
-                    {isDeactivating ? "Desactivando..." : "Desactivar cuenta"}
-                  </Button>
-                </div>
-              </form>
-            ) : (
-              <Button variant="secondary" onClick={() => setShowDeactivateForm(true)} className="self-start text-danger">
-                Desactivar cuenta
+          <div className="grid gap-4 lg:grid-cols-2 lg:gap-10">
+            <div className="flex flex-col gap-3 max-lg:border-b max-lg:border-line max-lg:pb-4">
+              <p className="text-sm text-muted">
+                Cierra la sesión en cualquier otro dispositivo o navegador donde hayas iniciado sesión, incluida esta.
+              </p>
+              <Button variant="secondary" onClick={handleLogoutAllDevices} disabled={isLoggingOutAll} className="self-start">
+                {isLoggingOutAll ? "Cerrando sesiones..." : "Cerrar sesión en todos los dispositivos"}
               </Button>
-            )}
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <p className="text-sm text-muted">
+                Desactivar tu cuenta cerrará tu sesión y ocultará tu acceso. Tus datos no se eliminan de inmediato.
+                Se te pedirá tu contraseña para confirmarlo.
+              </p>
+              {showDeactivateForm ? (
+                <form onSubmit={handleDeactivate} className="flex flex-col gap-3">
+                  <Field label="Confirma tu contraseña">
+                    {(props) => (
+                      <input
+                        {...props}
+                        type="password"
+                        value={deactivatePassword}
+                        onChange={(e) => setDeactivatePassword(e.target.value)}
+                        required
+                        autoFocus
+                        autoComplete="current-password"
+                        className={fieldClass}
+                      />
+                    )}
+                  </Field>
+
+                  {deactivateError && <p role="alert" className="text-sm font-semibold text-danger">{deactivateError}</p>}
+
+                  <div className="flex flex-wrap gap-3">
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        setShowDeactivateForm(false);
+                        setDeactivatePassword("");
+                        setDeactivateError(null);
+                      }}
+                    >
+                      Cancelar
+                    </Button>
+                    <Button type="submit" variant="danger" disabled={isDeactivating}>
+                      {isDeactivating ? "Desactivando..." : "Desactivar cuenta"}
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <Button variant="secondary" onClick={() => setShowDeactivateForm(true)} className="self-start text-danger!">
+                  Desactivar cuenta
+                </Button>
+              )}
+            </div>
           </div>
         </Card>
       </div>
