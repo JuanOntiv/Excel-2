@@ -7,6 +7,7 @@ import {
   LogOut,
   Eye,
   Plus,
+  SlidersHorizontal,
   X,
   ChevronLeft,
   ChevronRight,
@@ -15,6 +16,7 @@ import { listLogs } from "../api/logs";
 import { NotificationBell } from "../components/notifications/NotificationBell";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
+import { Dialog } from "../components/ui/Dialog";
 import { EmptyState } from "../components/ui/EmptyState";
 import { ErrorState } from "../components/ui/ErrorState";
 import { Field } from "../components/ui/Field";
@@ -22,6 +24,7 @@ import { fieldClass } from "../components/ui/fieldClass";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Skeleton } from "../components/ui/Skeleton";
 import { useNewMovement } from "../context/NewMovementContextValue";
+import { useIsMobile } from "../hooks/useIsMobile";
 import { formatDateKey, formatDayLabel, todayKey } from "../utils/date";
 import type { ActivityLog, LogAction, LogLevel } from "../types";
 
@@ -122,10 +125,6 @@ interface LogFiltersState {
 
 const EMPTY_FILTERS: LogFiltersState = { search: "", action: "", level: "", dateFrom: "", dateTo: "" };
 
-function hasActiveFilters(f: LogFiltersState): boolean {
-  return Boolean(f.search || f.action || f.level || f.dateFrom || f.dateTo);
-}
-
 function applyFilters(logs: ActivityLog[], f: LogFiltersState): ActivityLog[] {
   const search = f.search.trim().toLowerCase();
   return logs.filter((log) => {
@@ -166,6 +165,8 @@ export default function History() {
   const [pageInput, setPageInput] = useState("1");
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [loadFailed, setLoadFailed] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const isMobile = useIsMobile();
   const { openCreate } = useNewMovement();
 
   const load = useCallback(
@@ -200,7 +201,8 @@ export default function History() {
   }
 
   const filtered = applyFilters(logs, filters);
-  const active = hasActiveFilters(filters);
+  const activeCount = Object.values(filters).filter(Boolean).length;
+  const active = activeCount > 0;
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages - 1);
@@ -343,6 +345,44 @@ export default function History() {
     );
   }
 
+  const fields = (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <Field label="Buscar">
+        {(props) => (
+          <input {...props} value={filters.search} onChange={(e) => set({ search: e.target.value })} placeholder="Acción o detalle..." className={fieldClass} />
+        )}
+      </Field>
+      <Field label="Acción">
+        {(props) => (
+          <select {...props} value={filters.action} onChange={(e) => set({ action: e.target.value as LogAction | "" })} className={fieldClass}>
+            {ACTION_FILTERS.map((opt) => (
+              <option key={opt.value} value={opt.value}>{opt.label}</option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <Field label="Nivel">
+        {(props) => (
+          <select {...props} value={filters.level} onChange={(e) => set({ level: e.target.value as LogLevel | "" })} className={fieldClass}>
+            {LEVEL_FILTERS.map((opt) => (
+              <option key={opt.value} value={opt.value}>{opt.label}</option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <Field label="Desde">
+        {(props) => <input {...props} type="date" value={filters.dateFrom} onChange={(e) => set({ dateFrom: e.target.value })} className={fieldClass} />}
+      </Field>
+      <Field label="Hasta">
+        {(props) => <input {...props} type="date" value={filters.dateTo} onChange={(e) => set({ dateTo: e.target.value })} className={fieldClass} />}
+      </Field>
+    </div>
+  );
+  const shown = <p role="status" className="text-xs text-muted">Mostrando {filtered.length} de {logs.length}</p>;
+  const clear = (
+    <Button variant="ghost" icon={<X size={18} />} onClick={() => setFilters(EMPTY_FILTERS)}>Limpiar</Button>
+  );
+
   return (
     <div className="flex flex-col gap-3 text-ink md:gap-4">
       <PageHeader
@@ -361,46 +401,35 @@ export default function History() {
         }
       />
 
-      <Card>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-          <Field label="Buscar">
-            {(props) => (
-              <input {...props} value={filters.search} onChange={(e) => set({ search: e.target.value })} placeholder="Acción o detalle..." className={fieldClass} />
-            )}
-          </Field>
-          <Field label="Acción">
-            {(props) => (
-              <select {...props} value={filters.action} onChange={(e) => set({ action: e.target.value as LogAction | "" })} className={fieldClass}>
-                {ACTION_FILTERS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
-            )}
-          </Field>
-          <Field label="Nivel">
-            {(props) => (
-              <select {...props} value={filters.level} onChange={(e) => set({ level: e.target.value as LogLevel | "" })} className={fieldClass}>
-                {LEVEL_FILTERS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
-            )}
-          </Field>
-          <Field label="Desde">
-            {(props) => <input {...props} type="date" value={filters.dateFrom} onChange={(e) => set({ dateFrom: e.target.value })} className={fieldClass} />}
-          </Field>
-          <Field label="Hasta">
-            {(props) => <input {...props} type="date" value={filters.dateTo} onChange={(e) => set({ dateTo: e.target.value })} className={fieldClass} />}
-          </Field>
+      {isMobile ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Button variant="surface" icon={<SlidersHorizontal size={18} />} onClick={() => setFiltersOpen(true)}>
+            {active ? `Filtros (${activeCount})` : "Filtros"}
+          </Button>
+          {active && shown}
+          {filtersOpen && (
+            <Dialog title="Filtros" onClose={() => setFiltersOpen(false)}>
+              {fields}
+              <div className="mt-5 flex flex-col gap-2">
+                <Button onClick={() => setFiltersOpen(false)}>
+                  Ver {filtered.length} {filtered.length === 1 ? "resultado" : "resultados"}
+                </Button>
+                {active && clear}
+              </div>
+            </Dialog>
+          )}
         </div>
-
-        {active && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-muted">Mostrando {filtered.length} de {logs.length}</p>
-            <Button variant="ghost" icon={<X size={18} />} onClick={() => setFilters(EMPTY_FILTERS)}>Limpiar</Button>
-          </div>
-        )}
-      </Card>
+      ) : (
+        <Card>
+          {fields}
+          {active && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              {shown}
+              {clear}
+            </div>
+          )}
+        </Card>
+      )}
 
       {results()}
     </div>
