@@ -88,6 +88,20 @@ describe("goalView", () => {
 });
 
 describe("pantalla de metas", () => {
+  it("el monto es un campo numérico: «1,500» nunca se guarda como 1.5", async () => {
+    mock.onPatch("/goals/Viaje").reply(200, {});
+    mock.onGet("/goals/").reply(200, []);
+    const { user } = show([goal("Viaje")]);
+    await user.click(screen.getByRole("button", { name: "Editar Viaje" }));
+    const amount = screen.getByLabelText("Monto objetivo");
+    expect(amount).toHaveAttribute("type", "number");
+    await user.clear(amount);
+    await user.type(amount, "1,500");
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(mock.history.patch).toHaveLength(1));
+    expect(JSON.parse(mock.history.patch[0].data).target_amount).toBe(1500);
+  });
+
   it("un ahorro al 70 % no se marca en rojo", () => {
     const { container } = show([goal("Viaje")]);
     expect(within(card("Viaje")).getByText("Te faltan $1,500")).toBeInTheDocument();
@@ -228,7 +242,7 @@ describe("pantalla de metas", () => {
     const { user } = show([]);
     await user.click(screen.getByRole("button", { name: "Nueva meta" }));
     await user.type(screen.getByLabelText("Nombre"), "Viaje");
-    await user.type(screen.getByLabelText("Monto objetivo"), "1500,50");
+    await user.type(screen.getByLabelText("Monto objetivo"), "1500.50");
     await user.type(screen.getByLabelText("Desde"), "2026-12-01");
     await user.type(screen.getByLabelText("Hasta"), "2026-12-31");
     await user.click(screen.getByRole("button", { name: "Guardar" }));

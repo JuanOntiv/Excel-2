@@ -15,7 +15,7 @@ import { useConfirm } from "../context/ConfirmContextValue";
 import { useNewMovement } from "../context/NewMovementContextValue";
 import { useToast } from "../context/ToastContextValue";
 import { useWallets } from "../hooks/useWallets";
-import { monthRange } from "../store/monthSelectors";
+import { monthRange, upToDay } from "../store/monthSelectors";
 import { byPeriod, byWallet, summarize } from "../store/selectors";
 import { useTransactionsStore } from "../store/transactionsStore";
 import { useWalletsStore } from "../store/walletsStore";
@@ -35,7 +35,7 @@ function WalletCard({ wallet, transactions, isLoading, onEdit, onDelete }: Walle
   const general = wallet.is_default;
   // General incluye todo: sus movimientos no la traen en wallet_ids.
   const rows = transactions && (general ? transactions : byWallet(transactions, wallet.id));
-  const balance = rows && summarize(rows).balance;
+  const balance = rows && summarize(upToDay(rows, todayKey())).balance;
   const month = rows && summarize(byPeriod(rows, monthRange(todayKey())));
   const quiet = general ? "text-white/75" : "text-muted";
   const action = `inline-flex min-h-11 min-w-11 items-center justify-center rounded-control ${
@@ -128,7 +128,7 @@ export default function Wallets() {
             <Button variant="secondary" icon={<WalletIcon size={18} />} onClick={() => setForm({ wallet: null })}>
               Nueva cartera
             </Button>
-            <Button icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate()}>
+            <Button className="max-md:hidden" icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate()}>
               Nuevo movimiento
             </Button>
             {/* En móvil la campana ya está en el encabezado. */}

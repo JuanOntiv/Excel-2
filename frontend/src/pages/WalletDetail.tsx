@@ -121,7 +121,7 @@ function Detail({ wallet }: { wallet: Wallet }) {
             <Button variant="secondary" icon={<Pencil size={18} />} onClick={() => setEditing(true)}>
               Editar cartera
             </Button>
-            <Button icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate({ walletId: scope })}>
+            <Button className="max-md:hidden" icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate({ walletId: scope })}>
               Nuevo movimiento
             </Button>
             {/* En móvil la campana ya está en el encabezado. */}

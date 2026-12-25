@@ -169,7 +169,7 @@ export default function Settings() {
         title="Configuración"
         actions={
           <>
-            <Button icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate()}>
+            <Button className="max-md:hidden" icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate()}>
               Nuevo movimiento
             </Button>
             {/* En móvil la campana ya está en el encabezado. */}

@@ -150,6 +150,7 @@ export default function Categories() {
 
   return (
     <div className="flex flex-col gap-3 text-ink md:gap-4">
+      <MovementsTabs />
       <PageHeader
         title="Categorías"
         actions={
@@ -157,7 +158,7 @@ export default function Categories() {
             <Button variant="secondary" icon={<Tag size={18} />} onClick={() => setForm({ category: null })}>
               Nueva categoría
             </Button>
-            <Button icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate()}>
+            <Button className="max-md:hidden" icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate()}>
               Nuevo movimiento
             </Button>
             {/* En móvil la campana ya está en el encabezado. */}
@@ -167,7 +168,6 @@ export default function Categories() {
           </>
         }
       />
-      <MovementsTabs />
 
       <label className="flex min-h-11 items-center gap-2 self-start text-sm text-muted">
         <input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} className="h-5 w-5 accent-ink" />

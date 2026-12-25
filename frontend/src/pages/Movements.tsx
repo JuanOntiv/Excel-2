@@ -115,7 +115,7 @@ export default function Movements() {
         actions={
           <>
             <ExportMenu onExport={handleExport} />
-            <Button
+            <Button className="max-md:hidden"
               icon={<Plus size={18} strokeWidth={2.6} />}
               onClick={() => openCreate({ type: type === "all" ? undefined : type, walletId })}
             >

@@ -5,7 +5,7 @@ import { useWallets } from "../../hooks/useWallets";
 import { useCategories } from "../../hooks/useCategories";
 import type { Goal, GoalType } from "../../types";
 import type { GoalPayload } from "../../api/goals";
-import { parseAmountInput, sanitizeAmountInput } from "../../utils/numberInput";
+import { sanitizeAmountInput } from "../../utils/numberInput";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { Field } from "../ui/Field";
@@ -48,7 +48,7 @@ export function GoalFormModal({ goal, onClose, onSubmit }: Props) {
       return;
     }
 
-    const amount = parseAmountInput(targetAmount);
+    const amount = Number(targetAmount);
     if (!(amount > 0)) {
       setError("Escribe un monto mayor que cero.");
       return;
@@ -98,6 +98,9 @@ export function GoalFormModal({ goal, onClose, onSubmit }: Props) {
             <input
               {...props}
               required
+              type="number"
+              step="0.01"
+              min="0"
               inputMode="decimal"
               value={targetAmount}
               onChange={(e) => setTargetAmount(sanitizeAmountInput(e.target.value))}

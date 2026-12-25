@@ -23,7 +23,11 @@ export function WalletFormModal({ wallet, onClose, onSubmit }: Props) {
     setError(null);
     setIsSubmitting(true);
     try {
-      await onSubmit({ name, description: description || undefined });
+      await onSubmit({
+        name,
+        // "" borra la que había; sin ella no se envía nada.
+        description: description || (wallet?.description ? "" : undefined),
+      });
       onClose();
     } catch {
       setError("No se pudo guardar la cartera.");

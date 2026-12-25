@@ -85,8 +85,13 @@ export function upcomingPayments(
   return payments.sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/** Lo anotado hasta hoy: un saldo no cuenta fechas futuras. */
+export function upToDay(transactions: Transaction[], today: string): Transaction[] {
+  return transactions.filter((t) => day(t.date) <= today);
+}
+
 export function spendable(transactions: Transaction[], payments: UpcomingPayment[], today: string): Spendable {
-  const { balance } = summarize(transactions.filter((t) => day(t.date) <= today));
+  const { balance } = summarize(upToDay(transactions, today));
   const upcoming = toCents(payments.reduce((sum, p) => sum + p.amount, 0));
   const available = toCents(balance - upcoming);
   const daysLeft = Number(monthEnd(today).slice(8)) - Number(today.slice(8, 10)) + 1;

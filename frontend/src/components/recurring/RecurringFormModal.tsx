@@ -44,12 +44,19 @@ export function RecurringFormModal({ recurring, onClose, onSubmit }: Props) {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const isEditing = !!recurring;
+  const allCategories = useCategories(true).categories;
   // Se conserva la categoría de la recurrencia aunque ahora esté oculta.
-  const categories = useCategories(true).categories.filter(
+  const categories = allCategories.filter(
     (c) => (!c.is_hidden || c.id === recurring?.category_id) && (c.type === type || c.type === "both")
   );
-  // Nunca se envía una categoría del otro tipo.
-  const categoryId = categories.some((c) => c.id === selectedCategoryId) ? selectedCategoryId : (categories[0]?.id ?? "");
+  const isOwnCategory = !!recurring && selectedCategoryId === recurring.category_id;
+  const isListed = categories.some((c) => c.id === selectedCategoryId);
+  // Sin categorías todavía no se sabe si falta: se conserva la de la recurrencia.
+  const isLoadingOwn = isOwnCategory && allCategories.length === 0;
+  // Borrada: el backend la rechaza, así que hay que elegir otra.
+  const isGone = isOwnCategory && !isListed && allCategories.length > 0;
+  // Derivada: nunca se envía una categoría del otro tipo.
+  const categoryId = isListed || isLoadingOwn ? selectedCategoryId : isGone ? "" : (categories[0]?.id ?? "");
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -58,6 +65,11 @@ export function RecurringFormModal({ recurring, onClose, onSubmit }: Props) {
     const parsedAmount = parseAmountInput(amount);
     if (!(parsedAmount > 0)) {
       setError("El monto debe ser un número mayor a 0.");
+      return;
+    }
+
+    if (!categoryId) {
+      setError("Selecciona una categoría.");
       return;
     }
 
@@ -101,10 +113,12 @@ export function RecurringFormModal({ recurring, onClose, onSubmit }: Props) {
         <Field label="Concepto">
           {(props) => <input {...props} required value={name} onChange={(e) => setName(e.target.value)} className={fieldClass} />}
         </Field>
-        <Field label="Categoría">
+        <Field label="Categoría" error={isGone ? "La categoría de esta recurrencia ya no existe. Elige otra." : undefined}>
           {(props) => (
             <select {...props} required value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={fieldClass}>
-              {categories.length === 0 && <option value="">Sin categorías disponibles</option>}
+              {isLoadingOwn && <option value={categoryId}>Cargando categorías...</option>}
+              {isGone && categories.length > 0 && <option value="">Elige una categoría</option>}
+              {!isLoadingOwn && categories.length === 0 && <option value="">Sin categorías disponibles</option>}
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}

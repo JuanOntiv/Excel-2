@@ -151,6 +151,7 @@ export default function Recurring() {
 
   return (
     <div className="flex flex-col gap-3 text-ink md:gap-4">
+      <MovementsTabs />
       <PageHeader
         title="Recurrentes"
         actions={
@@ -158,7 +159,7 @@ export default function Recurring() {
             <Button variant="secondary" icon={<Repeat size={18} />} onClick={() => setForm({ recurring: null })}>
               Nueva recurrencia
             </Button>
-            <Button icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate()}>
+            <Button className="max-md:hidden" icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate()}>
               Nuevo movimiento
             </Button>
             {/* En móvil la campana ya está en el encabezado. */}
@@ -168,7 +169,6 @@ export default function Recurring() {
           </>
         }
       />
-      <MovementsTabs />
 
       {status === "ready" && (
         <PendingConfirmationBanner pending={pending} onConfirm={(t) => handlePending(t, false)} onSkip={(t) => handlePending(t, true)} />

@@ -31,7 +31,9 @@ export function SpendableCard({ spendable, hasPayments, className = "" }: Spenda
         <h2 className="text-[1.3125rem] leading-tight font-bold">Puedes gastar</h2>
         {perDay === null ? (
           <p className="mt-3 mb-6 text-[clamp(1.75rem,3vw,2.5rem)] leading-tight font-bold">
-            Te faltan <span className="whitespace-nowrap">{formatCurrencyShort(-available)}</span> para cubrir tus pagos
+            {hasPayments ? "Te faltan" : "Gastaste"}{" "}
+            <span className="whitespace-nowrap">{formatCurrencyShort(-available)}</span>{" "}
+            {hasPayments ? "para cubrir tus pagos" : "más de lo que tienes"}
           </p>
         ) : (
           <>

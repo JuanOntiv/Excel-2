@@ -108,7 +108,7 @@ export default function Goals() {
             <Button variant="secondary" icon={<Target size={18} />} onClick={() => setForm({ goal: null })}>
               Nueva meta
             </Button>
-            <Button icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate()}>
+            <Button className="max-md:hidden" icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate()}>
               Nuevo movimiento
             </Button>
             {/* En móvil la campana ya está en el encabezado. */}

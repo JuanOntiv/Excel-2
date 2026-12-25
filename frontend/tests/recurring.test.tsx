@@ -194,6 +194,29 @@ describe("todas", () => {
     expect(screen.getByLabelText("Categoría")).toHaveValue("casa");
   });
 
+  it("con la categoría borrada pide elegir otra y no guarda hasta entonces", async () => {
+    useCategoriesStore.setState({ items: [category("otra", "Comida")] });
+    mock.onPatch("/recurring-transactions/Renta").reply(200, rec("Renta", { category_id: "otra" }));
+    const user = show([rec("Renta")]);
+    await user.click(screen.getByRole("button", { name: "Editar Renta" }));
+    expect(screen.getByLabelText("Categoría")).toHaveValue("");
+    expect(screen.getByText("La categoría de esta recurrencia ya no existe. Elige otra.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(mock.history.patch).toHaveLength(0);
+    await user.selectOptions(screen.getByLabelText("Categoría"), "otra");
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(mock.history.patch).toHaveLength(1));
+    expect(JSON.parse(mock.history.patch[0].data).category_id).toBe("otra");
+  });
+
+  it("sin la lista de categorías aún no la da por borrada", async () => {
+    useCategoriesStore.setState({ items: [], status: "loading" });
+    const user = show([rec("Renta")]);
+    await user.click(screen.getByRole("button", { name: "Editar Renta" }));
+    expect(screen.getByLabelText("Categoría")).toHaveValue("casa");
+    expect(screen.queryByText(/ya no existe/)).not.toBeInTheDocument();
+  });
+
   it("tiene las pestañas y los botones del título", () => {
     show([]);
     expect(screen.getByRole("group", { name: "Secciones de movimientos" })).toBeInTheDocument();

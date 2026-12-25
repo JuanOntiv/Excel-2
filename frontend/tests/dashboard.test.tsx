@@ -129,6 +129,13 @@ describe("inicio", () => {
     expect(card("Puedes gastar")).not.toHaveTextContent("al día");
   });
 
+  it("sin pagos pendientes, un saldo negativo se explica como gasto de más", () => {
+    load({ transactions: [movement("Gasto", "expense", 500, "2026-12-01")], recurring: [] });
+    show();
+    expect(card("Puedes gastar")).toHaveTextContent("Gastaste $500 más de lo que tienes");
+    expect(card("Puedes gastar")).not.toHaveTextContent("cubrir tus pagos");
+  });
+
   it("con carga parcial muestra una silueta y ningún total", () => {
     load({ status: "partial" });
     show();

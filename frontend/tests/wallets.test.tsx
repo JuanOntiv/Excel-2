@@ -88,6 +88,25 @@ const figure = (name: string) =>
   within(screen.getByRole("group", { name: "Resumen del periodo" })).getByRole("heading", { name }).closest("section")!;
 
 describe("lista de carteras", () => {
+  it("el saldo no cuenta movimientos con fecha futura, pero el conteo sí", () => {
+    useTransactionsStore.setState({ items: [...items, movement("5", "Hotel", "expense", 700, "2026-12-30", ["viaje"])] });
+    show("/wallets");
+    expect(card("Viaje")).toHaveTextContent("$865");
+    expect(card("Viaje")).toHaveTextContent("3 movimientos");
+    expect(card("General")).toHaveTextContent("$10,000");
+  });
+
+  it("al editar se puede borrar la descripción", async () => {
+    useWalletsStore.setState({ items: [{ ...wallet("viaje", "Viaje"), description: "Playa" }] });
+    mock.onPatch("/wallets/viaje").reply(200, wallet("viaje", "Viaje"));
+    const user = show("/wallets");
+    await user.click(screen.getByRole("button", { name: "Editar Viaje" }));
+    await user.clear(screen.getByLabelText("Descripción (opcional)"));
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(mock.history.patch).toHaveLength(1));
+    expect(JSON.parse(mock.history.patch[0].data)).toHaveProperty("description", "");
+  });
+
   it("General va primero y suma todos los movimientos", () => {
     show("/wallets");
     expect(screen.getAllByRole("article")[0]).toBe(card("General"));
