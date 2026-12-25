@@ -55,7 +55,7 @@ So instead, hiding is tracked in a separate table, `UserCategoryPreference`, whi
 
 - **`context/`** — global app state that changes rarely: who's logged in (`AuthContext`) and light/dark theme (`ThemeContext`). Kept in React Context because the whole app needs it, but it doesn't change often enough to need a heavier state library.
 
-- **`components/`** — organized by feature area, not by component "type". So all the pieces related to displaying and editing transactions live in `components/transactions/`, all the pieces for wallets live in `components/wallets/`, etc. If you're working on a feature, everything for it should be in one folder.
+- **`components/`** — organized by feature area, not by component "type". So displaying movements lives in `components/movements/` (`components/transactions/` only holds the form modal and the filter helpers), all the pieces for wallets live in `components/wallets/`, etc.
 
   A notable pattern here: money in and money out share **one screen**, `pages/Movements.tsx` («Movimientos»), filtered by `?type=income|expense`, instead of two nearly-identical pages. Its pieces live in `components/movements/` (also used by the wallet detail). The small building blocks every screen reuses (cards, buttons, form fields, dialogs) are in `components/ui/`.
 
