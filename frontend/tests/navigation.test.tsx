@@ -9,6 +9,8 @@ import { MobileHeader } from "../src/components/layout/MobileHeader";
 import { MovementsTabs } from "../src/components/layout/MovementsTabs";
 import { Sidebar } from "../src/components/layout/Sidebar";
 import { NotificationBell } from "../src/components/notifications/NotificationBell";
+import { NewMovementProvider } from "../src/context/NewMovementContext";
+import { ToastProvider } from "../src/context/ToastContext";
 import { AuthContext } from "../src/context/AuthContextValue";
 import { NotificationContext } from "../src/context/NotificationContextValue";
 import { ThemeContext } from "../src/context/ThemeContextValue";
@@ -39,7 +41,7 @@ function renderIn(ui: ReactNode, { path = "/dashboard", admin = false, notificat
       <AuthContext.Provider value={{ user: { ...user, is_admin: admin }, isLoading: false, login: vi.fn(), logout, refreshUser: vi.fn() }}>
         <NotificationContext.Provider value={{ notifications, unreadCount: notifications.filter((n) => !n.is_read).length, isLoading: false, refresh: vi.fn(), markRead: vi.fn(), markAllRead: vi.fn(), remove: vi.fn() }}>
           <MemoryRouter initialEntries={[path]}>
-            {ui}
+            <ToastProvider><NewMovementProvider>{ui}</NewMovementProvider></ToastProvider>
             <LocationProbe />
           </MemoryRouter>
         </NotificationContext.Provider>
@@ -99,7 +101,8 @@ describe("barra inferior", () => {
     expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(["Inicio", "Movimientos", "Carteras", "Metas"]);
     expect(within(nav).getAllByRole("button")).toHaveLength(1);
     await userEvent.click(within(nav).getByRole("button", { name: "Nuevo movimiento" }));
-    expect(location()).toBe("/movements");
+    expect(screen.getByRole("dialog", { name: "Nuevo movimiento" })).toBeInTheDocument();
+    expect(location()).toBe("/dashboard");
   });
 
   it.each(["/movements", "/recurring", "/categories"])("marca Movimientos en %s", (path) => {

@@ -21,10 +21,10 @@ afterEach(() => {
 });
 
 test("un movimiento nuevo propone la fecha local, no la de UTC", () => {
-  const { container } = render(
-    <TransactionFormModal type="expense" categories={[]} wallets={[]} onClose={vi.fn()} onSubmit={vi.fn()} />,
+  render(
+    <TransactionFormModal initialType="expense" categories={[]} wallets={[]} defaultWalletId={null} transaction={null} onClose={vi.fn()} onSubmit={vi.fn()} />,
   );
-  expect(container.querySelector('input[type="date"]')).toHaveValue("2026-12-23");
+  expect(screen.getByLabelText("Fecha")).toHaveValue("2026-12-23");
 });
 
 test("la próxima ejecución se muestra en su mismo día", () => {

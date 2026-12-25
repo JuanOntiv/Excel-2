@@ -7,6 +7,8 @@ import { useCategories } from "../../hooks/useCategories";
 import { useWallets } from "../../hooks/useWallets";
 import { useConfirm } from "../../context/ConfirmContextValue";
 import { useToast } from "../../context/ToastContextValue";
+import { useNewMovement } from "../../context/NewMovementContextValue";
+import { Button } from "../ui/Button";
 import { useTransactionsStore } from "../../store/transactionsStore";
 import { exportTransactions } from "../../api/transactions";
 import { TimeBarChart } from "../charts/TimeBarChart";
@@ -16,7 +18,6 @@ import { TransactionTable } from "./TransactionTable";
 import { TransactionFilters } from "./TransactionFilters";
 import { EMPTY_FILTERS, applyFilters } from "./transactionFilters";
 import type { TxFilters } from "./transactionFilters";
-import { TransactionFormModal } from "./TransactionFormModal";
 import { NotificationBell } from "../notifications/NotificationBell";
 import { formatCurrency, formatDateOnly, getPeriodRange, PERIOD_OPTIONS, PERIOD_COMPARISON_LABEL } from "../../utils/date";
 import type { Transaction, TransactionType } from "../../types";
@@ -25,8 +26,8 @@ import type { Period } from "../../utils/date";
 // El verde de "Ingresos" es el mismo tono --color-positive (ver index.css),
 // pero más brillante para que resalte en la gráfica de barras.
 const typeConfig = {
-  income: { label: "Ingresos", singular: "ingreso", chartColor: "#10b981" },
-  expense: { label: "Egresos", singular: "egreso", chartColor: "#b91c1c" },
+  income: { label: "Ingresos", chartColor: "#10b981" },
+  expense: { label: "Egresos", chartColor: "#b91c1c" },
 };
 
 /** Variación % vs. periodo anterior. null = sin base para comparar. */
@@ -49,6 +50,7 @@ function monthsSpanned(txs: Transaction[]): number {
 export function TransactionsView({ type }: { type: TransactionType }) {
   const { toast } = useToast();
   const confirm = useConfirm();
+  const { openCreate, openEdit } = useNewMovement();
   const [period, setPeriod] = useState<Period>("month");
   // Cartera activa: es CONTEXTO, no un filtro de tabla. Acota tarjetas,
   // gráficas e historial por igual, y define en qué cartera nacen los
@@ -61,8 +63,6 @@ export function TransactionsView({ type }: { type: TransactionType }) {
   const { categories } = useCategories();
   const { wallets } = useWallets();
   const [filters, setFilters] = useState<TxFilters>(EMPTY_FILTERS);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement>(null);
@@ -88,26 +88,6 @@ export function TransactionsView({ type }: { type: TransactionType }) {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [exportMenuOpen]);
-
-  function openCreateModal() {
-    setEditingTransaction(null);
-    setModalOpen(true);
-  }
-
-  function openEditModal(t: Transaction) {
-    setEditingTransaction(t);
-    setModalOpen(true);
-  }
-
-  async function handleSubmit(payload: { name: string; description?: string; amount: number; date: string; category_id: string; wallet_id: string | null }) {
-    const store = useTransactionsStore.getState();
-    if (editingTransaction) {
-      await store.update(editingTransaction.id, payload);
-    } else {
-      await store.create({ ...payload, type });
-    }
-    toast.success(editingTransaction ? "Movimiento actualizado." : "Movimiento creado.");
-  }
 
   async function handleDelete(t: Transaction) {
     if (!(await confirm({ message: `¿Eliminar "${t.name}"?`, tone: "danger" }))) return;
@@ -201,10 +181,9 @@ export function TransactionsView({ type }: { type: TransactionType }) {
               </div>
             )}
           </div>
-          <button onClick={openCreateModal} className="flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg bg-accent text-white font-medium hover:opacity-90 whitespace-nowrap">
-            <Plus size={18} className="shrink-0" />
-            Nuevo {config.singular}
-          </button>
+          <Button icon={<Plus size={18} />} onClick={() => openCreate({ type, walletId: selectedWalletId })} className="whitespace-nowrap">
+            Nuevo movimiento
+          </Button>
         </div>
       </div>
 
@@ -297,12 +276,8 @@ export function TransactionsView({ type }: { type: TransactionType }) {
             resultCount={filtered.length}
             totalCount={allTransactions.length}
           />
-          <TransactionTable transactions={filtered} categories={categories} onEdit={openEditModal} onDelete={handleDelete} />
+          <TransactionTable transactions={filtered} categories={categories} onEdit={openEdit} onDelete={handleDelete} />
         </>
-      )}
-
-      {modalOpen && (
-        <TransactionFormModal type={type} categories={categories} wallets={wallets} defaultWalletId={selectedWalletId} transaction={editingTransaction} onClose={() => setModalOpen(false)} onSubmit={handleSubmit} />
       )}
     </div>
   );

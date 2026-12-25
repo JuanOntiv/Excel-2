@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CategoryMark } from "../src/components/categories/CategoryMark";
 import Dashboard from "../src/pages/Dashboard";
+import { NewMovementProvider } from "../src/context/NewMovementContext";
 import { useCategoriesStore } from "../src/store/categoriesStore";
 import { useGoalsStore } from "../src/store/goalsStore";
 import { nearestGoal } from "../src/store/monthSelectors";
@@ -13,6 +14,8 @@ import { categoryIcon } from "../src/utils/categoryIcon";
 import type { Category, GoalProgress, RecurringTransaction, Transaction, TransactionType } from "../src/types";
 
 vi.mock("../src/components/notifications/NotificationBell", () => ({ NotificationBell: () => null }));
+
+vi.mock("../src/context/ToastContextValue", () => ({ useToast: () => ({ toast: { success: vi.fn(), error: vi.fn() } }) }));
 
 const stamp = { is_active: true, created_at: "2026-01-01", updated_at: "2026-01-01" };
 const category = (id: string, name: string, user_id: string | null = null): Category => ({ ...stamp, id, user_id, name, type: "expense", is_hidden: false, color: null });
@@ -43,7 +46,7 @@ function load({
   useCategoriesStore.setState({ items: [category("food", "Comida")], status: "ready" });
 }
 
-const show = () => render(<MemoryRouter><Dashboard /></MemoryRouter>);
+const show = () => render(<MemoryRouter><NewMovementProvider><Dashboard /></NewMovementProvider></MemoryRouter>);
 const card = (heading: string) => screen.getByRole("heading", { name: heading }).closest("section")!;
 const originalRefresh = useTransactionsStore.getState().refresh;
 
@@ -62,6 +65,18 @@ afterEach(() => {
 });
 
 describe("inicio", () => {
+  it.each([
+    ["con movimientos", example, 1],
+    ["sin movimientos", [], 2],
+  ])("%s, «Nuevo movimiento» abre el formulario", async (_name, transactions, buttons) => {
+    load({ transactions });
+    show();
+    const all = screen.getAllByRole("button", { name: "Nuevo movimiento" });
+    expect(all).toHaveLength(buttons);
+    await userEvent.click(all[all.length - 1]);
+    expect(screen.getByRole("dialog", { name: "Nuevo movimiento" })).toBeInTheDocument();
+  });
+
   it("responde cuánto se puede gastar", () => {
     load();
     show();

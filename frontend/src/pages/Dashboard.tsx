@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { GoalCard } from "../components/home/GoalCard";
 import { LatestMovements } from "../components/home/LatestMovements";
@@ -13,6 +12,7 @@ import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { EmptyState } from "../components/ui/EmptyState";
 import { ErrorState } from "../components/ui/ErrorState";
+import { useNewMovement } from "../context/NewMovementContextValue";
 import { useMonthOverview } from "../hooks/useMonthOverview";
 import type { MonthOverview } from "../hooks/useMonthOverview";
 import { useCategoriesStore } from "../store/categoriesStore";
@@ -72,7 +72,7 @@ function expenseCaption(weeks: MonthOverview["weeks"]): string {
 }
 
 function Cards({ data }: { data: MonthOverview }) {
-  const navigate = useNavigate();
+  const { openCreate } = useNewMovement();
   const categories = useCategoriesStore((s) => s.items);
   const categoriesStatus = useCategoriesStore((s) => s.status);
   const categoriesError = useCategoriesStore((s) => s.error);
@@ -121,7 +121,7 @@ function Cards({ data }: { data: MonthOverview }) {
           <EmptyState
             title="Anota tu primer movimiento"
             text="Con él empezamos a calcular cuánto puedes gastar."
-            action={<Button onClick={() => navigate("/movements")}>Nuevo movimiento</Button>}
+            action={<Button onClick={() => openCreate()}>Nuevo movimiento</Button>}
           />
         </Card>
       )}
@@ -154,7 +154,7 @@ function headerDate(today: string): string {
 
 export default function Dashboard() {
   const { status, error, retry, data } = useMonthOverview();
-  const navigate = useNavigate();
+  const { openCreate } = useNewMovement();
 
   return (
     <div className="flex flex-col gap-3 text-ink md:gap-4">
@@ -167,7 +167,7 @@ export default function Dashboard() {
         </div>
         {/* En móvil, el «+» de la barra y la campana del encabezado hacen este papel. */}
         <div className="hidden items-center gap-2 md:flex">
-          <Button icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => navigate("/movements")}>
+          <Button icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate()}>
             Nuevo movimiento
           </Button>
           <NotificationBell align="right" />
