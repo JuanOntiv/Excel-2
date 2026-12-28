@@ -56,17 +56,6 @@ export const PERIOD_OPTIONS: { value: Period; label: string }[] = [
   { value: "all", label: "Todo" },
 ];
 
-// Texto para adjuntar a un sustantivo ("Ingresos ${...}") describiendo el
-// periodo seleccionado.
-export const PERIOD_NOUN: Record<Period, string> = {
-  week: "de la semana",
-  month: "del mes",
-  quarter: "de 3 meses",
-  half: "de 6 meses",
-  year: "del año",
-  all: "(todo el periodo)",
-};
-
 // Texto para la comparación ("vs. ${...}") en las tarjetas con delta.
 export const PERIOD_COMPARISON_LABEL: Record<Period, string> = {
   week: "semana anterior",

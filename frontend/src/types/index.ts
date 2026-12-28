@@ -7,7 +7,6 @@ export type RecurringStatus = "active" | "paused" | "cancelled";
 export type GoalType = "income" | "expense_limit" | "savings";
 export type GoalStatus = "active" | "achieved" | "failed" | "cancelled";
 
-
 export interface User {
   id: string; // UUID
   name: string;
@@ -17,11 +16,6 @@ export interface User {
   email_verified: boolean;
   created_at: string; // ISO string
   updated_at: string; // ISO string
-}
-
-export interface AuthTokens {
-  access_token: string;
-  refresh_token: string;
 }
 
 export interface TokenResponse {
@@ -81,7 +75,6 @@ export interface Category {
   created_at: string;
   updated_at: string;
 }
-
 
 export interface Wallet {
   id: string;

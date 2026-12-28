@@ -23,11 +23,6 @@ export async function loginRequest(
   return data;
 }
 
-export async function refreshRequest(refresh_token: string): Promise<TokenResponse> {
-  const { data } = await apiClient.post<TokenResponse>("/auth/refresh", { refresh_token });
-  return data;
-}
-
 export async function logoutRequest(refresh_token: string): Promise<void> {
   await apiClient.post("/auth/logout", { refresh_token });
 }

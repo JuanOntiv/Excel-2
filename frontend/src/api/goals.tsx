@@ -20,16 +20,6 @@ export async function listGoals(): Promise<GoalProgress[]> {
   return data;
 }
 
-export async function getGoal(id: string): Promise<Goal> {
-  const { data } = await apiClient.get<Goal>(`/goals/${id}`);
-  return data;
-}
-
-export async function getGoalProgress(id: string): Promise<GoalProgress> {
-  const { data } = await apiClient.get<GoalProgress>(`/goals/${id}/progress`);
-  return data;
-}
-
 export async function createGoal(payload: GoalPayload) {
   const { data } = await apiClient.post<Goal>("/goals/", payload);
   return data;

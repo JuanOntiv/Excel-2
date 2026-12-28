@@ -16,27 +16,6 @@ export async function listTransactions(params: ListTransactionsParams = {}): Pro
   return data;
 }
 
-export interface TransactionsSummary {
-  wallet_id: string | null;
-  wallet_name: string | null;
-  total_income: number;
-  total_expenses: number;
-  balance: number;
-  count: number;
-}
-
-interface TransactionsSummaryParams {
-  start_date?: string;
-  end_date?: string;
-}
-
-export async function getTransactionsSummary(
-  params: TransactionsSummaryParams = {}
-): Promise<TransactionsSummary> {
-  const { data } = await apiClient.get<TransactionsSummary>("/transactions/summary", { params });
-  return data;
-}
-
 interface ExportTransactionsParams {
   format: "csv" | "xlsx";
   type?: TransactionType;
@@ -81,11 +60,9 @@ export async function createTransaction(payload: {
   return data;
 }
 
-
 export async function deleteTransaction(id: string) {
   await apiClient.delete(`/transactions/${id}`);
 }
-
 
 export async function updateTransaction(
   id: string,

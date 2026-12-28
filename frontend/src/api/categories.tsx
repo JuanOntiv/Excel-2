@@ -32,7 +32,3 @@ export async function updateCategoryPreference(
   const { data } = await apiClient.patch(`/categories/${categoryId}/preferences`, payload);
   return data;
 }
-
-export async function updateCategoryColor(categoryId: string, color: string) {
-  return updateCategoryPreference(categoryId, { color });
-}

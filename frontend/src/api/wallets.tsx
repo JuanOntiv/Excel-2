@@ -6,11 +6,6 @@ export async function listWallets(): Promise<Wallet[]> {
   return data;
 }
 
-export async function getWallet(id: string): Promise<Wallet> {
-  const { data } = await apiClient.get<Wallet>(`/wallets/${id}`);
-  return data;
-}
-
 export async function createWallet(payload: { name: string; description?: string }) {
   const { data } = await apiClient.post<Wallet>("/wallets/", payload);
   return data;
