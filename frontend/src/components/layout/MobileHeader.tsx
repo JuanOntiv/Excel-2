@@ -1,38 +1,20 @@
 import { Link } from "react-router-dom";
-import { Settings, Moon, Sun, History } from "lucide-react";
-import { useTheme } from "../../context/ThemeContextValue";
-import { useAuth } from "../../context/AuthContextValue";
+import { Logo, Wordmark } from "../brand/Logo";
+import { ThemeToggle } from "../common/ThemeToggle";
 import { NotificationBell } from "../notifications/NotificationBell";
+import { AccountMenu } from "./AccountMenu";
 
 export function MobileHeader() {
-  const { theme, toggleTheme } = useTheme();
-  const { user } = useAuth();
-
   return (
-    <header className="md:hidden flex items-center justify-between h-14 px-4 border-b border-line-light dark:border-line-dark bg-surface-elevated-light dark:bg-surface-elevated-dark sticky top-0 z-40">
-      <div className="flex items-center gap-2 min-w-0">
-        <div className="w-7 h-7 rounded-full bg-accent-soft dark:bg-accent-dark/25 text-accent flex items-center justify-center text-xs font-semibold shrink-0">
-          {user?.name?.[0]?.toUpperCase() ?? "?"}
-        </div>
-        {/* truncate: un nombre largo empujaba los iconos de la derecha fuera de pantalla. */}
-        <span className="text-sm font-medium text-ink-light dark:text-ink-dark truncate">{user?.name}</span>
-      </div>
-      <div className="flex items-center gap-2 shrink-0">
+    <header className="sticky top-0 z-40 flex min-h-16 items-center justify-between gap-3 bg-canvas px-4 py-2 md:hidden">
+      <Link to="/dashboard" aria-label="Inicio de Finsy" className="flex min-h-11 items-center gap-2">
+        <Logo size={32} />
+        <Wordmark className="pb-1 text-ink" />
+      </Link>
+      <div className="flex shrink-0 items-center gap-1">
+        <ThemeToggle look="plain" />
         <NotificationBell align="right" />
-        <button
-          onClick={toggleTheme}
-          className={`w-7 h-7 rounded-md flex items-center justify-center ${
-            theme === "dark" ? "bg-amber-500/15 text-amber-500" : "bg-violet-500/15 text-violet-500"
-          }`}
-        >
-          {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
-        </button>
-        <Link to="/history" className="text-ink-muted-light dark:text-ink-muted-dark">
-          <History size={18} />
-        </Link>
-        <Link to="/settings" className="text-ink-muted-light dark:text-ink-muted-dark">
-          <Settings size={18} />
-        </Link>
+        <AccountMenu placement="sheet" />
       </div>
     </header>
   );

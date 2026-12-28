@@ -3,15 +3,10 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  /* Tipografía: display con carácter para headers, sans limpia para texto largo, mono para montos */
-  --font-sans: "Public Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-display: "Bricolage Grotesque", "Public Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
-  /* Marca: solo para el nombre de la app junto al logo (ver <Wordmark /> en components/brand/Logo.tsx).
-     Fraunces se eligió sobre Playfair Display por su eje óptico (opsz): el logotipo se
-     compone a ~19px y Playfair, didone de contraste extremo, adelgaza ahí los trazos finos.
-     El respaldo es serif a propósito, para no saltar a la sans del resto de la UI si falla la carga. */
-  --font-brand: "Fraunces", ui-serif, Georgia, "Times New Roman", serif;
+  /* Tipografía: una sola familia; --font-display y --font-brand se conservan como alias. */
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-brand: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
 
   /* Escala tipográfica ampliada (más grande y con más aire que el default de Tailwind) */
   --text-xs: 0.8125rem;
@@ -30,35 +25,123 @@
   --text-3xl--line-height: 2.375rem;
   --text-4xl: 2.75rem;
   --text-4xl--line-height: 3rem;
+}
 
-  /* Fondos: fríos, con salto real de contraste entre fondo y tarjetas */
-  --color-surface-light: #f5f7fa;
-  --color-surface-dark: #0a0e14;
-  --color-surface-elevated-light: #ffffff;
-  --color-surface-elevated-dark: #121822;
+/* Colores. Cambian de valor con .dark, así que `bg-card` no necesita variante `dark:`. */
+:root {
+  /* Barras de desplazamiento y controles nativos siguen el tema. */
+  color-scheme: light;
+  --canvas: #f1f2f2;
+  --card: #ffffff;
+  --ink: #17191c;
+  --muted: #585d68;
+  --line: #e6e6e3;
+  --track: #e9e9e6;
+  --chip: #ededea;
+  --hero: #17191c;
+  --lime: #c4ee3d;
+  --wine: #6a1828;
+  --gold: #e9b03c;
+  --sun: #fb923c;
+  --moon: #9333ea;
+  --bar: #b9bdc4;
+  --income: #17693f;
+  --danger: #b3261e;
+  --field: #868b94;
+  --on-accent: #17191c;
+  --chart: #6a1828;
+  --series-in: #17191c;
+  --series-out: #6a1828;
+  --card-radius: 1.625rem; /* 26px en móvil */
+}
 
-  /* Texto */
-  --color-ink-light: #10151c;
-  --color-ink-dark: #e8ecf1;
-  --color-ink-muted-light: #64748b;
-  --color-ink-muted-dark: #8b95a5;
+@media (width >= 48rem) {
+  :root {
+    --card-radius: 1.75rem; /* 28px */
+  }
+}
 
-  /* Bordes */
-  --color-line-light: #e2e8f0;
-  --color-line-dark: #1f2733;
+.dark {
+  color-scheme: dark;
+  --canvas: #0f1012;
+  --card: #1b1d20;
+  --ink: #f3f4f4;
+  --muted: #a9adb3;
+  --line: #303338;
+  --track: #383b41;
+  --chip: #303338;
+  --hero: #2a2e34;
+  --lime: #c4ee3d;
+  --wine: #741c2d;
+  --gold: #e9b03c;
+  --bar: #5b6068;
+  --income: #7fd3a4;
+  --danger: #ff9d8f;
+  --field: #7a808a;
+  --on-accent: #17191c;
+  --chart: #c4ee3d;
+  --series-in: #c4ee3d;
+  --series-out: #d5d8da;
+}
 
-  /* Acento primario: azul */
-  --color-accent: #2563eb;
-  --color-accent-soft: #dbeafe;
-  --color-accent-dark: #60a5fa; /* variante clara, usada con dark: para mantener contraste sobre fondos oscuros */
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-track: var(--track);
+  --color-chip: var(--chip);
+  --color-hero: var(--hero);
+  --color-lime: var(--lime);
+  --color-wine: var(--wine);
+  --color-gold: var(--gold);
+  --color-sun: var(--sun);
+  --color-moon: var(--moon);
+  --color-bar: var(--bar);
+  --color-income: var(--income);
+  --color-danger: var(--danger);
+  --color-field: var(--field);
+  --color-on-accent: var(--on-accent);
+  --color-chart: var(--chart);
 
-  /* Acento secundario / pop: turquesa */
-  --color-accent2: #2dd4bf;
-  --color-accent2-soft: #99f6e4;
+  --radius-card: var(--card-radius);
+  --radius-control: 1rem;
+  --radius-chip: 0.75rem;
+}
 
-  /* Estados (valores probados con contraste AA sobre superficies claras y oscuras) */
-  --color-positive: #047857;
-  --color-negative: #dc2626;
+/* Foco visible con teclado. Va en la capa base para que un componente con su
+   propio anillo pueda sustituirlo con utilidades. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  /* Sobre las superficies de color, el anillo cambia para no perder contraste. */
+  :is(.bg-hero, .bg-wine) :focus-visible {
+    outline-color: var(--lime);
+  }
+
+  :is(.bg-lime, .bg-gold) :focus-visible {
+    outline-color: var(--on-accent);
+  }
+
+  /* Una tarjeta normal dentro de una de color (p. ej. un aviso) recupera el anillo del texto. */
+  :is(.bg-hero, .bg-wine, .bg-lime, .bg-gold) .bg-card :focus-visible {
+    outline-color: var(--ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Aplica las fuentes por defecto a toda la app. */
@@ -78,7 +161,6 @@ h3 {
 button:not(:disabled),
 [role="button"]:not([aria-disabled="true"]),
 a[href],
-select:not(:disabled),
 label[for],
 input[type="checkbox"]:not(:disabled),
 input[type="radio"]:not(:disabled),
@@ -92,7 +174,6 @@ summary {
 button:disabled,
 [aria-disabled="true"],
 input:disabled,
-select:disabled,
 textarea:disabled {
   cursor: not-allowed;
 }
@@ -106,5 +187,29 @@ textarea:disabled {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* Cambio de tema: el nuevo se abre en círculo sobre el anterior (ver utils/themeReveal.ts). */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  animation: theme-reveal 450ms ease-in-out both;
+}
+
+@keyframes theme-reveal {
+  from {
+    clip-path: circle(0 at var(--reveal-x) var(--reveal-y));
+  }
+  to {
+    clip-path: circle(var(--reveal-radius) at var(--reveal-x) var(--reveal-y));
   }
 }

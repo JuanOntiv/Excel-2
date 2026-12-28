@@ -20,7 +20,6 @@ from app.auth.jwt import (
     revoke_all_user_tokens,
 )
 from app.auth.dependencies import get_current_user
-from app.utils.logs_decorator import log_action
 from app.models.logs import LogAction, LogLevel
 from app.models.notifications import NotificationType
 from app.services.account_recovery import InvalidRecoveryToken, redeem_recovery_link

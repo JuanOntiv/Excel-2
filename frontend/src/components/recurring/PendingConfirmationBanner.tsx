@@ -1,6 +1,11 @@
-import { AlertCircle } from "lucide-react";
-import type { RecurringTransaction } from "../../types";
+import { Button } from "../ui/Button";
+import { Card } from "../ui/Card";
+import { Pager } from "../ui/Pager";
+import { usePages } from "../../hooks/usePages";
 import { formatCurrency, formatDateOnly } from "../../utils/date";
+import type { RecurringTransaction } from "../../types";
+
+const PAGE_SIZE = 5;
 
 interface Props {
   pending: RecurringTransaction[];
@@ -9,32 +14,30 @@ interface Props {
 }
 
 export function PendingConfirmationBanner({ pending, onConfirm, onSkip }: Props) {
+  const { visible, page, totalPages, setPage } = usePages(pending, PAGE_SIZE);
+
   if (pending.length === 0) return null;
 
   return (
-    <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 mb-6">
-      <div className="flex items-center gap-2 mb-3 text-amber-800 dark:text-amber-400">
-        <AlertCircle size={18} />
-        <span className="font-medium text-sm">
-          {pending.length} recurrencia{pending.length > 1 ? "s" : ""} esperando confirmación
-        </span>
-      </div>
-      <div className="flex flex-col gap-2">
-        {pending.map((trx) => (
-          <div key={trx.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span>{trx.name} — {formatCurrency(trx.amount)} · {formatDateOnly(trx.next_execution)}</span>
-            <div className="flex gap-2">
-            <button onClick={() => onSkip(trx)} className="px-3 py-1 rounded-lg border border-line-light dark:border-line-dark text-xs font-medium">Omitir</button>
-            <button
-              onClick={() => onConfirm(trx)}
-              className="px-3 py-1 rounded-lg bg-accent text-white text-xs font-medium hover:opacity-90"
-            >
-              Confirmar
-            </button>
+    <Card tone="gold">
+      <h2 className="mb-3 text-lg font-bold">Por confirmar</h2>
+      <ul className="flex flex-col gap-2">
+        {visible.map((trx) => (
+          <li key={trx.id} className="flex flex-wrap items-center justify-between gap-3 rounded-control bg-card p-3 text-ink">
+            <div className="min-w-0">
+              <p className="font-semibold">{trx.name}</p>
+              <p className="text-sm text-muted">
+                {trx.type === "income" ? "Entra" : "Sale"} {formatCurrency(trx.amount)} · {formatDateOnly(trx.next_execution)}
+              </p>
             </div>
-          </div>
+            <div className="ml-auto flex gap-2">
+              <Button variant="secondary" aria-label={`Omitir ${trx.name}`} onClick={() => onSkip(trx)}>Omitir</Button>
+              <Button aria-label={`Confirmar ${trx.name}`} onClick={() => onConfirm(trx)}>Confirmar</Button>
+            </div>
+          </li>
         ))}
-      </div>
-    </div>
+      </ul>
+      <Pager label="Páginas por confirmar" page={page} totalPages={totalPages} onChange={setPage} onColor />
+    </Card>
   );
 }

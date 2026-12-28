@@ -1,6 +1,6 @@
 from datetime import datetime
 from uuid import UUID
-from typing import List, Optional
+from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlmodel import Session, select
@@ -48,7 +48,7 @@ def create_category(
     session.add(db_category)
     session.commit()
     session.refresh(db_category)
-    return CategoryRead(**db_category.model_dump(), is_hidden=False, color=None)
+    return CategoryRead(**db_category.model_dump(), is_hidden=False, color=None, icon=None)
 
 
 @router.get("/", response_model=List[CategoryRead])
@@ -75,6 +75,7 @@ def get_all_categories(
             **c.model_dump(),
             is_hidden=prefs.get(c.id).is_hidden if c.id in prefs else False,
             color=prefs.get(c.id).color if c.id in prefs else None,
+            icon=prefs.get(c.id).icon if c.id in prefs else None,
         )
         for c in categories
     ]
@@ -110,6 +111,7 @@ def get_category_by_id(
         **db_category.model_dump(),
         is_hidden=pref.is_hidden if pref else False,
         color=pref.color if pref else None,
+        icon=pref.icon if pref else None,
     )
 
 
@@ -148,6 +150,7 @@ def update_category(
         **category.model_dump(),
         is_hidden=pref.is_hidden if pref else False,
         color=pref.color if pref else None,
+        icon=pref.icon if pref else None,
     )
 
 

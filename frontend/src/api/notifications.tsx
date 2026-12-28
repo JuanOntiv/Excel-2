@@ -7,11 +7,6 @@ export async function listNotifications(isRead?: boolean): Promise<AppNotificati
   return data;
 }
 
-export async function getUnreadCount(): Promise<number> {
-  const { data } = await apiClient.get<{ count: number }>("/notifications/unread-count");
-  return data.count;
-}
-
 export async function markNotificationRead(id: string): Promise<AppNotification> {
   const { data } = await apiClient.post<AppNotification>(`/notifications/${id}/read`);
   return data;

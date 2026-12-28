@@ -15,7 +15,7 @@ export function byWallet(transactions: Transaction[], walletId?: string | null):
 
 export function byPeriod(transactions: Transaction[], range: PeriodRange): Transaction[] {
   return transactions.filter((t) => {
-    const d = t.date.slice(0, 10); // YYYY-MM-DD, ver TransactionFilters.applyFilters
+    const d = t.date.slice(0, 10); // YYYY-MM-DD, ver transactionFilters.applyFilters
     return d >= range.start_date && d <= range.end_date;
   });
 }

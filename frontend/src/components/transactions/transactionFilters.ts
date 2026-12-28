@@ -18,10 +18,6 @@ export const EMPTY_FILTERS: TxFilters = {
   dateTo: "",
 };
 
-export function hasActiveFilters(f: TxFilters): boolean {
-  return Boolean(f.name || f.categoryId || f.minAmount || f.maxAmount || f.dateFrom || f.dateTo);
-}
-
 // Aplica los filtros (client-side) sobre las transacciones ya cargadas.
 export function applyFilters(transactions: Transaction[], f: TxFilters): Transaction[] {
   const name = f.name.trim().toLowerCase();
@@ -40,3 +36,6 @@ export function applyFilters(transactions: Transaction[], f: TxFilters): Transac
   });
 }
 
+export function activeFilterCount(f: TxFilters): number {
+  return Object.values(f).filter(Boolean).length;
+}

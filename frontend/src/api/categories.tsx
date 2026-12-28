@@ -27,12 +27,8 @@ export async function deleteCategory(id: string) {
 
 export async function updateCategoryPreference(
   categoryId: string,
-  payload: Partial<{ is_hidden: boolean; color: string }>
+  payload: Partial<{ is_hidden: boolean; color: string; icon: string | null }>
 ) {
   const { data } = await apiClient.patch(`/categories/${categoryId}/preferences`, payload);
   return data;
-}
-
-export async function updateCategoryColor(categoryId: string, color: string) {
-  return updateCategoryPreference(categoryId, { color });
 }

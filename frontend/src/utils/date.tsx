@@ -20,8 +20,24 @@ export function formatDateOnly(value: string, options?: Intl.DateTimeFormatOptio
   return parseDateOnly(value).toLocaleDateString("es-MX", options);
 }
 
+/** "Hoy", "Ayer" o la fecha; el año solo si no es el actual. */
+export function formatDayLabel(value: string, today: string): string {
+  const date = value.slice(0, 10);
+  const yesterday = parseDateOnly(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (date === today) return "Hoy";
+  if (date === formatDateKey(yesterday)) return "Ayer";
+  const sameYear = date.slice(0, 4) === today.slice(0, 4);
+  return formatDateOnly(date, { day: "numeric", month: "long", year: sameYear ? undefined : "numeric" });
+}
+
+/** Monto de un movimiento con signo: +$1.00 si entró, −$1.00 si salió. */
+export function formatSignedCurrency(amount: number, type: "income" | "expense"): string {
+  return (type === "income" ? "+" : "−") + formatCurrency(amount);
+}
+
 // ---------------------------------------------------------------------------
-// Periodos seleccionables en las vistas de Ingresos/Egresos.
+// Periodos seleccionables en la vista de Movimientos.
 // ---------------------------------------------------------------------------
 
 export type Period = "week" | "month" | "quarter" | "half" | "year" | "all";
@@ -39,17 +55,6 @@ export const PERIOD_OPTIONS: { value: Period; label: string }[] = [
   { value: "year", label: "1 año" },
   { value: "all", label: "Todo" },
 ];
-
-// Texto para adjuntar a un sustantivo ("Ingresos ${...}") describiendo el
-// periodo seleccionado.
-export const PERIOD_NOUN: Record<Period, string> = {
-  week: "de la semana",
-  month: "del mes",
-  quarter: "de 3 meses",
-  half: "de 6 meses",
-  year: "del año",
-  all: "(todo el periodo)",
-};
 
 // Texto para la comparación ("vs. ${...}") en las tarjetas con delta.
 export const PERIOD_COMPARISON_LABEL: Record<Period, string> = {
@@ -125,4 +130,15 @@ export function formatCurrency(amount: number): string {
     maximumFractionDigits: 2,
   }).format(Math.abs(amount));
   return (amount < 0 ? "-$" : "$") + formatted;
+}
+
+/** Marca corta de un eje de montos: un decimal para que dos marcas no digan lo mismo. */
+export function formatAxisAmount(value: number): string {
+  if (Math.abs(value) >= 1_000_000) return `$${Math.round(value / 100_000) / 10}M`;
+  return Math.abs(value) >= 1000 ? `$${Math.round(value / 100) / 10}k` : `$${value}`;
+}
+
+// Para las cifras grandes: omite los centavos solo si son cero.
+export function formatCurrencyShort(amount: number): string {
+  return formatCurrency(amount).replace(/\.00$/, "");
 }

@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { GoalFormModal } from "../src/components/goals/GoalFormModal";
-import { RecurringTable } from "../src/components/recurring/RecurringTable";
+import { RecurringList } from "../src/components/recurring/RecurringList";
 import { TransactionFormModal } from "../src/components/transactions/TransactionFormModal";
 import type { GoalProgress, RecurringTransaction } from "../src/types";
 import { formatDateKey, getPeriodRange, parseDateOnly } from "../src/utils/date";
@@ -21,25 +21,25 @@ afterEach(() => {
 });
 
 test("un movimiento nuevo propone la fecha local, no la de UTC", () => {
-  const { container } = render(
-    <TransactionFormModal type="expense" categories={[]} wallets={[]} onClose={vi.fn()} onSubmit={vi.fn()} />,
+  render(
+    <TransactionFormModal initialType="expense" categories={[]} wallets={[]} defaultWalletId={null} transaction={null} onClose={vi.fn()} onSubmit={vi.fn()} />,
   );
-  expect(container.querySelector('input[type="date"]')).toHaveValue("2026-12-23");
+  expect(screen.getByLabelText("Fecha")).toHaveValue("23/12/2026");
 });
 
 test("la próxima ejecución se muestra en su mismo día", () => {
   const recurring: RecurringTransaction = {
     id: "r", user_id: "u", name: "Gimnasio", description: null, amount: 250, type: "expense",
-    frequency: "weekly", start_date: "2026-12-09", next_execution: "2026-12-23", last_executed: null,
+    frequency: "Weekly", start_date: "2026-12-09", next_execution: "2026-12-23", last_executed: null,
     status: "active", auto_execute: false, category_id: "c", is_active: true,
     created_at: "2026-12-09T00:00:00", updated_at: "2026-12-09T00:00:00",
   };
   render(
-    <RecurringTable items={[recurring]} categories={[]} onEdit={vi.fn()} onPause={vi.fn()}
+    <RecurringList items={[recurring]} categories={[]} onEdit={vi.fn()} onPause={vi.fn()}
       onResume={vi.fn()} onCancel={vi.fn()} onExecuteNow={vi.fn()} />,
   );
-  expect(screen.getAllByText("23/12/2026").length).toBeGreaterThan(0);
-  expect(screen.queryByText("22/12/2026")).not.toBeInTheDocument();
+  expect(screen.getAllByText("23 dic").length).toBeGreaterThan(0);
+  expect(screen.queryByText("22 dic")).not.toBeInTheDocument();
 });
 
 test("los periodos terminan en el día local", () => {
@@ -59,8 +59,7 @@ test("editar una meta conserva sus fechas", () => {
     status: "active", is_active: true, created_at: "2026-12-01T00:00:00", updated_at: "2026-12-01T00:00:00",
     current_amount: 0, remaining: 100, percentage: 0, is_on_track: true, can_close: false,
   };
-  const { container } = render(<GoalFormModal goal={goal} onClose={vi.fn()} onSubmit={vi.fn()} />);
-  const [start, end] = container.querySelectorAll('input[type="date"]');
-  expect(start).toHaveValue("2026-12-01");
-  expect(end).toHaveValue("2026-12-31");
+  render(<GoalFormModal goal={goal} onClose={vi.fn()} onSubmit={vi.fn()} />);
+  expect(screen.getByLabelText("Desde")).toHaveValue("01/12/2026");
+  expect(screen.getByLabelText("Hasta")).toHaveValue("31/12/2026");
 });

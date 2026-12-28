@@ -1,22 +1,37 @@
+import { useCallback } from "react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { ChartTooltip } from "./ChartTooltip";
-import { formatDateKey, getPeriodRange } from "../../utils/date";
+import { formatAxisAmount, formatCurrency,formatDateKey, getPeriodRange, parseDateOnly } from "../../utils/date";
 import type { Transaction } from "../../types";
 import type { Period } from "../../utils/date";
+import { Card } from "../ui/Card";
 
 interface Props {
   transactions: Transaction[];
-  color: string;
   period: Period;
-  // Prefijo opcional para distinguir gráficos del mismo periodo mostrados
-  // lado a lado (ej. Ingresos/Egresos), ya que el título por defecto solo
-  // describe la granularidad ("Por semana"), no el tipo de dato.
+  // Prefijo opcional del título, que por defecto solo dice la granularidad.
   title?: string;
+  /** Dos barras por intervalo: Entró y Salió. */
+  compare?: boolean;
 }
 
-interface Bucket {
-  label: string;
+interface Totals {
   total: number;
+  income: number;
+  expense: number;
+}
+
+interface Bucket extends Totals {
+  label: string;
+}
+
+const empty = (): Totals => ({ total: 0, income: 0, expense: 0 });
+
+function add(into: Totals, from: Totals | undefined) {
+  if (!from) return;
+  into.total += from.total;
+  into.income += from.income;
+  into.expense += from.expense;
 }
 
 type Granularity = "day" | "week" | "month";
@@ -58,11 +73,14 @@ function granularityFor(start: Date, end: Date): Granularity {
 }
 
 function buildBuckets(transactions: Transaction[], period: Period): { buckets: Bucket[]; granularity: Granularity } {
-  const totals = new Map<string, number>();
-  transactions.forEach((t) => {
+  const totals = new Map<string, Totals>();
+  for (const t of transactions) {
     const key = t.date.slice(0, 10); // YYYY-MM-DD
-    totals.set(key, (totals.get(key) ?? 0) + t.amount);
-  });
+    const day = totals.get(key) ?? empty();
+    day.total += t.amount;
+    day[t.type] += t.amount;
+    totals.set(key, day);
+  }
 
   let start: Date;
   let end: Date;
@@ -70,56 +88,46 @@ function buildBuckets(transactions: Transaction[], period: Period): { buckets: B
     // Desde el día de la transacción más antigua (evita décadas de barras vacías).
     const keys = [...totals.keys()].sort();
     end = new Date();
-    start = keys.length ? new Date(keys[0] + "T00:00:00") : end;
+    start = keys.length ? parseDateOnly(keys[0]) : end;
   } else {
     const r = getPeriodRange(period);
-    start = new Date(r.start_date + "T00:00:00");
-    end = new Date(r.end_date + "T00:00:00");
+    start = parseDateOnly(r.start_date);
+    end = parseDateOnly(r.end_date);
   }
 
   const granularity = granularityFor(start, end);
+  const buckets: Bucket[] = [];
 
   if (granularity === "day") {
-    const buckets: Bucket[] = [];
     for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-      buckets.push({
-        label: d.toLocaleDateString("es-MX", { day: "numeric", month: "short" }),
-        total: totals.get(formatDateKey(d)) ?? 0,
-      });
+      const bucket = { label: d.toLocaleDateString("es-MX", { day: "numeric", month: "short" }), ...empty() };
+      add(bucket, totals.get(formatDateKey(d)));
+      buckets.push(bucket);
     }
-    return { buckets, granularity };
-  }
-
-  if (granularity === "week") {
-    const buckets: Bucket[] = [];
+  } else if (granularity === "week") {
     for (const weekStart = new Date(start); weekStart <= end; weekStart.setDate(weekStart.getDate() + 7)) {
       const weekEnd = new Date(weekStart);
       weekEnd.setDate(weekEnd.getDate() + 6);
       if (weekEnd > end) weekEnd.setTime(end.getTime());
 
-      let total = 0;
+      const bucket = { label: weekLabel(weekStart, weekEnd), ...empty() };
       for (const d = new Date(weekStart); d <= weekEnd; d.setDate(d.getDate() + 1)) {
-        total += totals.get(formatDateKey(d)) ?? 0;
+        add(bucket, totals.get(formatDateKey(d)));
       }
-      buckets.push({ label: weekLabel(weekStart, weekEnd), total });
+      buckets.push(bucket);
     }
-    return { buckets, granularity };
-  }
-
-  // month
-  const monthTotals = new Map<string, number>();
-  totals.forEach((amount, dateKey) => {
-    const monthKey = dateKey.slice(0, 7); // YYYY-MM
-    monthTotals.set(monthKey, (monthTotals.get(monthKey) ?? 0) + amount);
-  });
-
-  const buckets: Bucket[] = [];
-  const cursor = new Date(start.getFullYear(), start.getMonth(), 1);
-  const last = new Date(end.getFullYear(), end.getMonth(), 1);
-  while (cursor <= last) {
-    const monthKey = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}`;
-    buckets.push({ label: monthLabel(cursor), total: monthTotals.get(monthKey) ?? 0 });
-    cursor.setMonth(cursor.getMonth() + 1);
+  } else {
+    const cursor = new Date(start.getFullYear(), start.getMonth(), 1);
+    const last = new Date(end.getFullYear(), end.getMonth(), 1);
+    while (cursor <= last) {
+      const monthKey = formatDateKey(cursor).slice(0, 7);
+      const bucket = { label: monthLabel(cursor), ...empty() };
+      for (const [dateKey, day] of totals) {
+        if (dateKey.startsWith(monthKey)) add(bucket, day);
+      }
+      buckets.push(bucket);
+      cursor.setMonth(cursor.getMonth() + 1);
+    }
   }
   return { buckets, granularity };
 }
@@ -130,43 +138,78 @@ const GRANULARITY_TITLE: Record<Granularity, string> = {
   month: "Por mes",
 };
 
-export function TimeBarChart({ transactions, color, period, title }: Props) {
+const SERIES = [
+  { key: "income", name: "Entró", color: "var(--series-in)" },
+  { key: "expense", name: "Salió", color: "var(--series-out)" },
+];
+
+/** Lo que dice la gráfica, para quien no la ve. */
+function describeChart(heading: string, data: Bucket[], compare: boolean): string {
+  const sum = (key: keyof Totals) => formatCurrency(data.reduce((s, b) => s + b[key], 0));
+  const totals = compare ? `entró ${sum("income")}, salió ${sum("expense")}` : `total ${sum("total")}`;
+  return `Gráfica de barras. ${heading}: ${totals}`;
+}
+
+export function TimeBarChart({ transactions, period, title, compare = false }: Props) {
   const { buckets: data, granularity } = buildBuckets(transactions, period);
   // Semana/mes siempre caben sin scroll salvo un historial extremadamente
   // largo; día conserva el comportamiento con scroll de siempre.
   const needsScroll = granularity === "day" || data.length > MAX_BUCKETS_BEFORE_SCROLL;
   const chartWidth = needsScroll ? data.length * PX_PER_BAR : undefined;
   const heading = title ? `${title} · ${GRANULARITY_TITLE[granularity]}` : GRANULARITY_TITLE[granularity];
+  // Con scroll se abre en lo más reciente: al principio, hoy quedaba fuera de la vista.
+  const showLatest = useCallback(
+    (el: HTMLDivElement | null) => {
+      if (el && chartWidth) el.scrollLeft = el.scrollWidth;
+    },
+    [chartWidth],
+  );
 
   return (
-    <div className="rounded-xl border border-line-light dark:border-line-dark bg-surface-elevated-light dark:bg-surface-elevated-dark p-5">
-      <h3 className="text-base font-semibold text-ink-light dark:text-ink-dark mb-4">{heading}</h3>
-      <div className={needsScroll ? "overflow-x-auto" : ""}>
-        <div style={needsScroll ? { width: chartWidth, minWidth: "100%" } : undefined}>
-          <ResponsiveContainer width="100%" height={260}>
-            <BarChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="currentColor" className="text-line-light dark:text-line-dark" />
-              <XAxis
-                dataKey="label"
-                tickLine={false}
-                axisLine={false}
-                tick={{ fontSize: 12, fill: "currentColor" }}
-                className="text-ink-muted-light dark:text-ink-muted-dark"
-              />
-              <YAxis
-                width={48}
-                tickLine={false}
-                axisLine={false}
-                tick={{ fontSize: 12, fill: "currentColor" }}
-                className="text-ink-muted-light dark:text-ink-muted-dark"
-                tickFormatter={(v: number) => (Math.abs(v) >= 1000 ? `$${Math.round(v / 1000)}k` : `$${v}`)}
-              />
-              <Tooltip cursor={{ fill: "currentColor", opacity: 0.06 }} content={<ChartTooltip />} />
-              <Bar dataKey="total" fill={color} radius={[4, 4, 0, 0]} maxBarSize={48} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+    <Card>
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1">
+        <h2 className="text-[1.3125rem] leading-tight font-bold">{heading}</h2>
+        {compare && (
+          <ul className="flex gap-4 text-sm">
+            {SERIES.map((s) => (
+              <li key={s.key} className="flex items-center gap-1.5">
+                <span aria-hidden="true" className="h-3 w-3 rounded-full" style={{ backgroundColor: s.color }} />
+                {s.name}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
-    </div>
+      {transactions.length === 0 ? (
+        <p className="text-sm text-muted">Sin movimientos en este periodo.</p>
+      ) : (
+        // figure y no img: así no se oculta la navegación con teclado de la gráfica.
+        <div ref={showLatest} role="figure" aria-label={describeChart(heading, data, compare)} className={needsScroll ? "overflow-x-auto" : ""}>
+          <div style={needsScroll ? { width: chartWidth, minWidth: "100%" } : undefined}>
+            <ResponsiveContainer width="100%" height={260}>
+              <BarChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }} barGap={2}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--line)" />
+                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted)" }} />
+                <YAxis
+                  width={48}
+                  tickLine={false}
+                  axisLine={false}
+                  tick={{ fontSize: 12, fill: "var(--muted)" }}
+                  tickFormatter={formatAxisAmount}
+                />
+                <Tooltip cursor={{ fill: "var(--ink)", opacity: 0.06 }} content={<ChartTooltip />} />
+                {compare ? (
+                  SERIES.map((s) => (
+                    <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} radius={[4, 4, 0, 0]} maxBarSize={32} />
+                  ))
+                ) : (
+                  <Bar dataKey="total" fill="var(--chart)" radius={[4, 4, 0, 0]} maxBarSize={48} />
+                )}
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      )}
+    </Card>
   );
 }

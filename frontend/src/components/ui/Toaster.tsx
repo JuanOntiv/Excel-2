@@ -8,11 +8,11 @@ const ICONS: Record<ToastType, typeof CheckCircle2> = {
   info: Info,
 };
 
-// Color del icono / borde de acento por tipo, usando los tokens semánticos.
+// Color del icono por tipo.
 const ACCENT: Record<ToastType, string> = {
-  success: "text-positive",
-  error: "text-negative",
-  info: "text-accent",
+  success: "text-income",
+  error: "text-danger",
+  info: "text-ink",
 };
 
 export function Toaster() {
@@ -28,16 +28,16 @@ export function Toaster() {
           <div
             key={t.id}
             role="status"
-            className="flex items-start gap-3 rounded-xl border border-line-light dark:border-line-dark bg-surface-elevated-light dark:bg-surface-elevated-dark shadow-lg px-4 py-3 animate-[toast-in_0.15s_ease-out]"
+            className="flex items-center gap-3 rounded-control bg-card shadow-lg py-2 pl-4 pr-2 animate-[toast-in_0.15s_ease-out]"
           >
-            <Icon size={18} className={`mt-0.5 shrink-0 ${ACCENT[t.type]}`} />
-            <p className="flex-1 text-sm text-ink-light dark:text-ink-dark">{t.message}</p>
+            <Icon size={18} aria-hidden="true" className={`shrink-0 ${ACCENT[t.type]}`} />
+            <p className="min-w-0 flex-1 text-sm text-ink wrap-anywhere">{t.message}</p>
             <button
               onClick={() => dismiss(t.id)}
-              className="shrink-0 text-ink-muted-light dark:text-ink-muted-dark hover:text-ink-light dark:hover:text-ink-dark"
+              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-chip text-muted hover:text-ink"
               aria-label="Cerrar"
             >
-              <X size={16} />
+              <X size={16} aria-hidden="true" />
             </button>
           </div>
         );

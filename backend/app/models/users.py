@@ -1,6 +1,6 @@
 from datetime import datetime
 from uuid import UUID, uuid4
-from sqlmodel import SQLModel, Field, Column, Relationship, Session, create_engine
+from sqlmodel import SQLModel, Field, Column, Relationship
 from sqlalchemy import String, false, text
 from typing import Optional, TYPE_CHECKING
 

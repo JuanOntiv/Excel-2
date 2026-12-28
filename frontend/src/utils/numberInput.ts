@@ -3,18 +3,24 @@
 // ninguno de los dos navegadores filtra el pegado. Por eso se sanea el valor
 // en cada cambio en vez de intentar bloquear teclas.
 
-/** Deja solo dígitos y un único separador decimal (punto o coma); todo lo demás (letras, +, -, e, separadores extra) se descarta. */
+/** Deja solo dígitos, comas y puntos; todo lo demás (letras, +, -, e) se descarta. Si están bien puestos lo decide parseAmountInput. */
 export function sanitizeAmountInput(raw: string): string {
-  const cleaned = raw.replace(/[^0-9.,]/g, "");
-  const separatorIndex = cleaned.search(/[.,]/);
-  if (separatorIndex === -1) return cleaned;
-  const whole = cleaned.slice(0, separatorIndex).replace(/[.,]/g, "");
-  const separator = cleaned[separatorIndex];
-  const rest = cleaned.slice(separatorIndex + 1).replace(/[.,]/g, "");
-  return whole + separator + rest;
+  return raw.replace(/[^0-9.,]/g, "");
 }
 
-/** Convierte un valor saneado por sanitizeAmountInput a número, aceptando coma o punto como separador decimal. */
+/**
+ * Convierte el texto a número. La coma solo separa miles y el punto, centavos
+ * («1,500.50»). Cualquier otra forma («12,50», «1.500,50») es ambigua y da NaN,
+ * para no guardar un monto equivocado.
+ */
 export function parseAmountInput(value: string): number {
-  return parseFloat(value.replace(",", "."));
+  if (!/^(\d*|\d{1,3}(,\d{3})+)(\.\d*)?$/.test(value)) return NaN;
+  return parseFloat(value.replace(/,/g, ""));
+}
+
+/** Mensaje para un monto que parseAmountInput no acepta o que no es mayor a 0. */
+export function amountErrorMessage(value: string): string {
+  return /[.,]/.test(value) && Number.isNaN(parseAmountInput(value))
+    ? "Usa la coma solo para miles y el punto para centavos, por ejemplo 1,500.50."
+    : "El monto debe ser un número mayor a 0.";
 }

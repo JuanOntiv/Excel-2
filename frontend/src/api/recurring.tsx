@@ -58,11 +58,6 @@ export async function resolvePending(id: string, dueDate: string, skip: boolean)
   return data;
 }
 
-export async function listPendingConfirmation(): Promise<RecurringTransaction[]> {
-  const { data } = await apiClient.get<RecurringTransaction[]>("/recurring-transactions/pending-confirmation/list");
-  return data;
-}
-
 export interface ExecutePendingResult {
   message: string;
   executed: number;
