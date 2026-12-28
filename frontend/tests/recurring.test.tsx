@@ -14,6 +14,7 @@ import { useTransactionsStore } from "../src/store/transactionsStore";
 import { useWalletsStore } from "../src/store/walletsStore";
 import type { Category, RecurringTransaction, Transaction } from "../src/types";
 import { formatCurrency } from "../src/utils/date";
+import { selectOption } from "./selectOption";
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 const confirm = vi.hoisted(() => vi.fn());
@@ -218,11 +219,23 @@ describe("todas", () => {
     await user.click(screen.getByRole("button", { name: "Nueva recurrencia" }));
     await user.type(screen.getByLabelText("Concepto"), "Pago");
     await user.type(screen.getByLabelText("Monto"), "10");
-    await user.selectOptions(screen.getByLabelText("Categoría"), "casa");
+    await selectOption(user, "Categoría", "Vivienda");
     await user.click(screen.getByRole("button", { name: "Entró" }));
     await user.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(mock.history.post).toHaveLength(1));
     expect(JSON.parse(mock.history.post[0].data)).toMatchObject({ type: "income", category_id: "sueldo" });
+  });
+
+  it("sin fecha de inicio no guarda y la pide", async () => {
+    const user = show([]);
+    await user.click(screen.getByRole("button", { name: "Nueva recurrencia" }));
+    await user.type(screen.getByLabelText("Concepto"), "Pago");
+    await user.type(screen.getByLabelText("Monto"), "10");
+    await user.clear(screen.getByLabelText("Fecha de inicio"));
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(screen.getByText("Selecciona una fecha.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Fecha de inicio")).toHaveFocus();
+    expect(mock.history.post).toHaveLength(0);
   });
 
   it("editar conserva una categoría oculta", async () => {
@@ -241,7 +254,7 @@ describe("todas", () => {
     expect(screen.getByText("La categoría de esta recurrencia ya no existe. Elige otra.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Guardar" }));
     expect(mock.history.patch).toHaveLength(0);
-    await user.selectOptions(screen.getByLabelText("Categoría"), "otra");
+    await selectOption(user, "Categoría", "Comida");
     await user.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(mock.history.patch).toHaveLength(1));
     expect(JSON.parse(mock.history.patch[0].data).category_id).toBe("otra");

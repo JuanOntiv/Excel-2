@@ -12,6 +12,7 @@ import { useGoalsStore } from "../src/store/goalsStore";
 import { useTransactionsStore } from "../src/store/transactionsStore";
 import { useWalletsStore } from "../src/store/walletsStore";
 import type { Category, Transaction, TransactionType, Wallet } from "../src/types";
+import { selectOption } from "./selectOption";
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 const confirm = vi.hoisted(() => vi.fn());
@@ -107,11 +108,21 @@ describe("movimientos", () => {
   it("cambiar el periodo cambia el resumen y no el historial", async () => {
     const user = show("/movements?type=expense");
     expect(figure("Total")).toHaveTextContent("$500");
-    await user.selectOptions(screen.getByLabelText("Periodo"), "year");
+    await selectOption(user, "Periodo", "1 año");
     expect(figure("Total")).toHaveTextContent("$1,500");
-    await user.selectOptions(screen.getByLabelText("Periodo"), "week");
+    await selectOption(user, "Periodo", "Semana");
     expect(figure("Total")).toHaveTextContent("$500");
     expect(within(history()).getByText("Regalo viejo")).toBeInTheDocument();
+  });
+
+  it("«Limpiar filtros» borra también una fecha mal escrita", async () => {
+    const user = show();
+    await user.click(screen.getByRole("button", { name: /Más filtros/ }));
+    await user.type(screen.getByLabelText("Desde"), "31/02/2026");
+    await user.type(screen.getByLabelText("Buscar"), "Taxi");
+    await user.click(screen.getByRole("button", { name: "Limpiar filtros" }));
+    expect(screen.getByLabelText("Desde")).toHaveValue("");
+    expect(screen.queryByText("Escribe la fecha como dd/mm/aaaa.")).not.toBeInTheDocument();
   });
 
   it("agrupa por día y firma los montos", () => {
@@ -137,7 +148,7 @@ describe("movimientos", () => {
     localStorage.setItem("transactionsWalletId", "borrada");
     show();
     await waitFor(() => expect(localStorage.getItem("transactionsWalletId")).toBeNull());
-    expect(screen.getByLabelText("Cartera")).toHaveDisplayValue("General");
+    expect(screen.getByLabelText("Cartera")).toHaveTextContent("General");
     expect(within(history()).getByText("Cena")).toBeInTheDocument();
   });
 
@@ -159,8 +170,8 @@ describe("movimientos", () => {
 
   it("descarga con tipo, cartera, categoría y periodo elegidos", async () => {
     const user = show("/movements?type=expense");
-    await user.selectOptions(screen.getByLabelText("Cartera"), "trip");
-    await user.selectOptions(screen.getByLabelText("Categoría"), "food");
+    await selectOption(user, "Cartera", "Viaje");
+    await selectOption(user, "Categoría", "Comida");
     await user.click(screen.getByRole("button", { name: "Descargar" }));
     await user.click(screen.getByRole("button", { name: "Excel" }));
     expect(exportTransactions).toHaveBeenCalledWith({ format: "xlsx", type: "expense", start_date: "2026-11-24", end_date: "2026-12-24", category_id: "food", wallet_id: "trip" });

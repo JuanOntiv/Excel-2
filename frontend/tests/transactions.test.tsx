@@ -11,6 +11,7 @@ import { useNewMovement } from "../src/context/NewMovementContextValue";
 import { useTransactionsStore } from "../src/store/transactionsStore";
 import { useGoalsStore } from "../src/store/goalsStore";
 import type { Category, Transaction, TransactionType, Wallet } from "../src/types";
+import { selectOption } from "./selectOption";
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("../src/context/ToastContextValue", () => ({ useToast: () => ({ toast }) }));
@@ -57,8 +58,9 @@ describe("formulario de transacciones", () => {
     await user.type(f.name, "Compra");
     await user.type(f.description, "Almuerzo");
     await user.type(f.amount, "100");
-    fireEvent.change(f.date, { target: { value: "2026-01-02" } });
-    await user.selectOptions(f.wallet, "wallet");
+    await user.clear(f.date);
+    await user.type(f.date, "02/01/2026");
+    await selectOption(user, f.wallet, "Viaje");
     await user.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     expect(JSON.parse(mock.history.post[0].data)).toEqual({ name: "Compra", description: "Almuerzo", amount: 100, date: "2026-01-02", category_id: "cat", wallet_id: "wallet", type: "expense" });
@@ -76,7 +78,7 @@ describe("formulario de transacciones", () => {
     expect(f.wallet).toHaveValue("wallet");
     await user.clear(f.name);
     await user.type(f.name, "Compra editada");
-    await user.selectOptions(f.wallet, "");
+    await selectOption(user, f.wallet, "General");
     await user.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     expect(JSON.parse(mock.history.patch[0].data)).toMatchObject({ name: "Compra editada", wallet_id: null });
@@ -92,6 +94,25 @@ describe("formulario de transacciones", () => {
     expect(screen.getByText("El monto debe ser un número mayor a 0.")).toBeInTheDocument();
     expect(mock.history.post).toHaveLength(0);
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["", "Selecciona una fecha."],
+    ["31/02/2026", "Escribe la fecha como dd/mm/aaaa."],
+  ])("con la fecha «%s» no guarda y dice una sola vez por qué", async (text, message) => {
+    renderForm();
+    const user = userEvent.setup();
+    const f = fields();
+    await user.type(f.name, "Compra");
+    await user.type(f.amount, "100");
+    await user.clear(f.date);
+    if (text) await user.type(f.date, text);
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(screen.getAllByText(/Selecciona una fecha|Escribe la fecha como/)).toHaveLength(1);
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(f.date).toHaveAttribute("aria-invalid", "true");
+    expect(f.date).toHaveFocus();
+    expect(mock.history.post).toHaveLength(0);
   });
 
   it("guarda «1,500.50» como 1500.5", async () => {
@@ -162,7 +183,8 @@ describe("nuevo movimiento desde cualquier pantalla", () => {
     expect(screen.getByRole("dialog", { name: "Nuevo movimiento" })).toBeInTheDocument();
     expect(pressed(on)).toBe("true");
     expect(pressed(off)).toBe("false");
-    expect([...(fields().category as HTMLSelectElement).options].map((o) => o.text)).toEqual([option]);
+    await user.click(fields().category);
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([option]);
   });
 
   it("propone la cartera recibida", async () => {
@@ -175,7 +197,7 @@ describe("nuevo movimiento desde cualquier pantalla", () => {
     mock.onPost("/transactions/").reply(201, { ...transaction, id: "new", type: "income", category_id: "pay" });
     const user = renderProvider();
     await user.click(screen.getByRole("button", { name: "abrir" }));
-    await user.selectOptions(fields().category, "cat");
+    await selectOption(user, fields().category, "Comida");
     await user.click(screen.getByRole("button", { name: "Entró" }));
     await user.type(fields().amount, "100");
     await user.type(fields().name, "Pago");
@@ -216,7 +238,7 @@ describe("nuevo movimiento desde cualquier pantalla", () => {
     expect(screen.getByText("La categoría de este movimiento ya no existe. Elige otra.")).toBeInTheDocument();
     fireEvent.submit(fields().name.closest("form")!);
     expect(mock.history.patch).toHaveLength(0);
-    await user.selectOptions(fields().category, "other");
+    await selectOption(user, fields().category, "Casa");
     await user.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(mock.history.patch).toHaveLength(1));
     expect(JSON.parse(mock.history.patch[0].data)).toMatchObject({ category_id: "other" });
@@ -296,8 +318,8 @@ describe("nuevo movimiento desde cualquier pantalla", () => {
   it("pide los campos en el orden acordado", async () => {
     const user = renderProvider();
     await user.click(screen.getByRole("button", { name: "abrir" }));
-    const controls = [...screen.getByRole("dialog").querySelectorAll("input, select")];
+    const controls = [...screen.getByRole("dialog").querySelectorAll('input, [role="combobox"], [aria-label="Abrir calendario"]')];
     const f = fields();
-    expect(controls).toEqual([f.amount, f.name, f.category, f.date, f.wallet, f.description]);
+    expect(controls).toEqual([f.amount, f.name, f.category, f.date, screen.getByRole("button", { name: "Abrir calendario" }), f.wallet, f.description]);
   });
 });

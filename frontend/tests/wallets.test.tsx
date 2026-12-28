@@ -13,6 +13,7 @@ import { useCategoriesStore } from "../src/store/categoriesStore";
 import { useTransactionsStore } from "../src/store/transactionsStore";
 import { useWalletsStore } from "../src/store/walletsStore";
 import type { Category, Transaction, TransactionType, Wallet, WalletRule } from "../src/types";
+import { selectOption } from "./selectOption";
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 const confirm = vi.hoisted(() => vi.fn());
@@ -178,7 +179,7 @@ describe("detalle de cartera", () => {
     expect(screen.queryByText("Cena")).not.toBeInTheDocument();
     expect(screen.getByText("Reembolso")).toBeInTheDocument();
     expect(await screen.findByText("Aún no hay reglas")).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText("Periodo"), "year");
+    await selectOption(user, "Periodo", "1 año");
     expect(figure("Entró")).toHaveTextContent("$1,000");
   });
 
@@ -222,6 +223,27 @@ describe("detalle de cartera", () => {
     await user.click(await screen.findByRole("button", { name: `Eliminar regla: ${sentence}` }));
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(3));
     expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ confirmLabel: "Eliminar", tone: "danger" }));
+  });
+
+  it("una fecha mal escrita en una regla dice cómo escribirla", async () => {
+    const user = userEvent.setup();
+    show("/wallets/viaje");
+    await user.click(await screen.findByRole("button", { name: "Nueva regla" }));
+    await selectOption(user, "Tipo de regla", "Fechas");
+
+    await user.type(screen.getByLabelText("Desde"), "31022026");
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+
+    expect(screen.getByLabelText("Desde")).toHaveAccessibleDescription("Escribe la fecha como dd/mm/aaaa.");
+    expect(screen.getByLabelText("Desde")).toHaveFocus();
+    expect(screen.getByLabelText("Hasta")).toHaveAccessibleDescription("Selecciona una fecha.");
+    expect(screen.queryByText("Completa ambas fechas.")).not.toBeInTheDocument();
+
+    // Al cambiar de tipo y volver, los campos vacíos no arrastran el aviso.
+    await selectOption(user, "Tipo de regla", "Monto");
+    await selectOption(user, "Tipo de regla", "Fechas");
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(screen.getByLabelText("Desde")).toHaveAccessibleDescription("Selecciona una fecha.");
   });
 
   it("las reglas van antes del historial y siguen montadas mientras se recargan los movimientos", async () => {

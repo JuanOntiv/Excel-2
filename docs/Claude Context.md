@@ -190,7 +190,11 @@ src/
 │   ├── usePages.ts                 # corta una lista en páginas; se usa con ui/Pager
 │   └── useSelectedWallet.tsx       # localStorage-backed UI preference, not data
 ├── components/
-│   ├── ui/                 # Card, Button, Field, Dialog, ProgressBar, Segmented, Pager, Skeleton, EmptyState, ErrorState, PageHeader, Toaster
+│   ├── ui/                 # Card, Button, Field, Dialog, ProgressBar, Segmented, Pager, Skeleton, EmptyState, ErrorState, PageHeader, Toaster,
+│   │                         Select, DateField + Calendar, Popover (portal flotante de ambos). En pantallas táctiles (hooks/useIsTouch)
+│   │                         pintan el control nativo; fuera de ui/ no se usa <select> ni <input type="date">:
+│   │                         Select / DateField van dentro de ui/Field; valor "AAAA-MM-DD"; required es solo aria, el formulario valida (dateError.ts).
+│   │                         En pruebas, elegir opción con tests/selectOption.ts
 │   ├── layout/             # Sidebar (icon rail on tablet, full on desktop), BottomNav + MobileHeader + MovementsTabs (phone),
 │   │                         AccountMenu, AppShell, AuthLayout, navItems.ts
 │   ├── home/               # the cards of the home screen (pages/Dashboard.tsx)

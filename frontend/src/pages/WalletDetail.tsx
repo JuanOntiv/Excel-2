@@ -15,8 +15,8 @@ import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { EmptyState } from "../components/ui/EmptyState";
 import { ErrorState } from "../components/ui/ErrorState";
+import { Select } from "../components/ui/Select";
 import { Field } from "../components/ui/Field";
-import { fieldClass } from "../components/ui/fieldClass";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Skeleton } from "../components/ui/Skeleton";
 import { WalletFormModal } from "../components/wallets/WalletFormModal";
@@ -139,11 +139,12 @@ function Detail({ wallet }: { wallet: Wallet }) {
       <div className="w-full md:w-56">
         <Field label="Periodo">
           {(props) => (
-            <select {...props} value={period} onChange={(e) => setPeriod(e.target.value as Period)} className={fieldClass}>
-              {PERIOD_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
-              ))}
-            </select>
+            <Select
+              {...props}
+              value={period}
+              onChange={(value) => setPeriod(value as Period)}
+              options={PERIOD_OPTIONS}
+            />
           )}
         </Field>
       </div>

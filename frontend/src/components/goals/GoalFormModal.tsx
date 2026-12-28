@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useWallets } from "../../hooks/useWallets";
 import { useCategories } from "../../hooks/useCategories";
@@ -7,8 +7,11 @@ import type { Goal, GoalType } from "../../types";
 import type { GoalPayload } from "../../api/goals";
 import { sanitizeAmountInput } from "../../utils/numberInput";
 import { Button } from "../ui/Button";
+import { DateField } from "../ui/DateField";
+import { dateError } from "../ui/dateError";
 import { Dialog } from "../ui/Dialog";
 import { Field } from "../ui/Field";
+import { Select } from "../ui/Select";
 import { fieldClass } from "../ui/fieldClass";
 
 interface Props {
@@ -30,6 +33,11 @@ export function GoalFormModal({ goal, onClose, onSubmit }: Props) {
   const [targetAmount, setTargetAmount] = useState(goal?.target_amount?.toString() ?? "");
   const [startDate, setStartDate] = useState(goal?.start_date.slice(0, 10) ?? "");
   const [endDate, setEndDate] = useState(goal?.end_date.slice(0, 10) ?? "");
+  const [startUnreadable, setStartUnreadable] = useState(false);
+  const [endUnreadable, setEndUnreadable] = useState(false);
+  const [dateErrors, setDateErrors] = useState<{ start?: string; end?: string }>({});
+  const startRef = useRef<HTMLInputElement>(null);
+  const endRef = useRef<HTMLInputElement>(null);
   const [walletId, setWalletId] = useState(goal?.wallet_id ?? "");
   const [categoryId, setCategoryId] = useState(goal?.category_id ?? "");
 
@@ -42,6 +50,15 @@ export function GoalFormModal({ goal, onClose, onSubmit }: Props) {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+
+    if (!startDate || !endDate) {
+      setDateErrors({
+        start: startDate ? undefined : dateError(startUnreadable),
+        end: endDate ? undefined : dateError(endUnreadable),
+      });
+      (startDate ? endRef : startRef).current?.focus();
+      return;
+    }
 
     if (endDate < startDate) {
       setError("La fecha de fin debe ser igual o posterior a la de inicio.");
@@ -86,11 +103,12 @@ export function GoalFormModal({ goal, onClose, onSubmit }: Props) {
         </Field>
         <Field label="Tipo de meta">
           {(props) => (
-            <select {...props} value={goalType} onChange={(e) => setGoalType(e.target.value as GoalType)} className={fieldClass}>
-              {GOAL_TYPE_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
-              ))}
-            </select>
+            <Select
+              {...props}
+              value={goalType}
+              onChange={(value) => setGoalType(value as GoalType)}
+              options={GOAL_TYPE_OPTIONS}
+            />
           )}
         </Field>
         <Field label="Monto objetivo">
@@ -109,31 +127,39 @@ export function GoalFormModal({ goal, onClose, onSubmit }: Props) {
           )}
         </Field>
         <div className="grid grid-cols-1 gap-4 min-[26rem]:grid-cols-2">
-          <Field label="Desde">
-            {(props) => <input {...props} type="date" required value={startDate} onChange={(e) => setStartDate(e.target.value)} className={fieldClass} />}
+          <Field label="Desde" error={dateErrors.start}>
+            {(props) => (
+              <DateField {...props} ref={startRef} required value={startDate} onUnreadableChange={setStartUnreadable}
+                onChange={(value) => { setStartDate(value); setDateErrors((prev) => ({ ...prev, start: undefined })); }} />
+            )}
           </Field>
-          <Field label="Hasta">
-            {(props) => <input {...props} type="date" required value={endDate} onChange={(e) => setEndDate(e.target.value)} className={fieldClass} />}
+          <Field label="Hasta" error={dateErrors.end}>
+            {(props) => (
+              <DateField {...props} ref={endRef} required value={endDate} onUnreadableChange={setEndUnreadable}
+                onChange={(value) => { setEndDate(value); setDateErrors((prev) => ({ ...prev, end: undefined })); }} />
+            )}
           </Field>
         </div>
         <Field label="Cartera (opcional)">
           {(props) => (
-            <select {...props} value={walletId} onChange={(e) => setWalletId(e.target.value)} className={fieldClass}>
-              <option value="">Todos los movimientos</option>
-              {wallets.map((w) => (
-                <option key={w.id} value={w.id}>{w.name}</option>
-              ))}
-            </select>
+            <Select
+              {...props}
+              value={walletId}
+              missingLabel="Cartera no disponible"
+              onChange={setWalletId}
+              options={[{ value: "", label: "Todos los movimientos" }, ...wallets.map((w) => ({ value: w.id, label: w.name }))]}
+            />
           )}
         </Field>
         <Field label="Categoría (opcional)">
           {(props) => (
-            <select {...props} value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={fieldClass}>
-              <option value="">Todas las categorías</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
+            <Select
+              {...props}
+              value={categoryId}
+              missingLabel="Categoría no disponible"
+              onChange={setCategoryId}
+              options={[{ value: "", label: "Todas las categorías" }, ...categories.map((c) => ({ value: c.id, label: c.name }))]}
+            />
           )}
         </Field>
 

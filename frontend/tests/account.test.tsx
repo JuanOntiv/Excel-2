@@ -128,6 +128,16 @@ describe("historial", () => {
     expect(within(today).getByText("un movimiento")).toBeInTheDocument();
   });
 
+  it("«Limpiar» borra también una fecha mal escrita", async () => {
+    mock.onGet("/logs/").reply(200, []);
+    const user = show(<History />);
+    await screen.findByText("Sin actividad registrada todavía");
+    await user.type(screen.getByLabelText("Desde"), "31/02/2026");
+    await user.type(screen.getByLabelText("Buscar"), "x");
+    await user.click(screen.getByRole("button", { name: "Limpiar" }));
+    expect(screen.getByLabelText("Desde")).toHaveValue("");
+  });
+
   it("si la carga falla lo dice y deja reintentar", async () => {
     mock.onGet("/logs/").replyOnce(500).onGet("/logs/").reply(200, []);
     const user = show(<History />);

@@ -138,6 +138,8 @@ Validación del 6 de diciembre de 2026: pasaron 15 pruebas enfocadas de migraci�
 
 ## Frontend
 
+- [x] Sustituir las listas y campos de fecha nativos por `ui/Select` y `ui/DateField` (27 de diciembre; en pantallas táctiles siguen los nativos). Revisado en Chromium con API simulada a 320, 390 y 1280 px, claro y oscuro.
+- [ ] Selectores: probar en un teléfono real (usa los controles nativos) y, en escritorio, Firefox, Safari y lector de pantalla.
 - [x] Dar una pasada general de diseño y consistencia visual (rediseño del 25 de diciembre).
 - [x] Revisar la aplicación del branding en landing, barra lateral y favicon (logo SVG en `Logo.tsx` y `favicon.svg`).
 - [x] Montos con coma: «1,500» se guarda como 1500 en movimientos y recurrentes. La coma solo separa miles; una coma ambigua («12,50») muestra un error y no se guarda. Los montos ya guardados no se modifican. Pruebas en `frontend/tests/numberInput.test.ts`.

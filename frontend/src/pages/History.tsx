@@ -17,10 +17,12 @@ import { ThemeToggle } from "../components/common/ThemeToggle";
 import { NotificationBell } from "../components/notifications/NotificationBell";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
+import { DateField } from "../components/ui/DateField";
 import { Dialog } from "../components/ui/Dialog";
 import { EmptyState } from "../components/ui/EmptyState";
 import { ErrorState } from "../components/ui/ErrorState";
 import { Field } from "../components/ui/Field";
+import { Select } from "../components/ui/Select";
 import { fieldClass } from "../components/ui/fieldClass";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Skeleton } from "../components/ui/Skeleton";
@@ -77,7 +79,7 @@ const LEVEL_COLORS: Record<LogLevel, string> = {
 };
 
 const ACTION_FILTERS: { value: LogAction | ""; label: string }[] = [
-  { value: "", label: "Todas las acciones" },
+  { value: "", label: "Todas" },
   { value: "CREATE", label: "Creaciones" },
   { value: "UPDATE", label: "Ediciones" },
   { value: "DELETE", label: "Eliminaciones" },
@@ -87,7 +89,7 @@ const ACTION_FILTERS: { value: LogAction | ""; label: string }[] = [
 ];
 
 const LEVEL_FILTERS: { value: LogLevel | ""; label: string }[] = [
-  { value: "", label: "Todos los niveles" },
+  { value: "", label: "Todos" },
   { value: "INFO", label: "Información" },
   { value: "WARNING", label: "Advertencia" },
   { value: "ERROR", label: "Error" },
@@ -167,6 +169,10 @@ export default function History() {
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [loadFailed, setLoadFailed] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // Un texto mal escrito ya vale "": solo al montar de nuevo los campos de fecha se borra.
+  const [clears, setClears] = useState(0);
+  // Fechas mal escritas: no filtran nada, pero también hay que poder limpiarlas.
+  const [unreadable, setUnreadable] = useState({ from: false, to: false });
   const isMobile = useIsMobile();
   const { openCreate } = useNewMovement();
 
@@ -355,33 +361,35 @@ export default function History() {
       </Field>
       <Field label="Acción">
         {(props) => (
-          <select {...props} value={filters.action} onChange={(e) => set({ action: e.target.value as LogAction | "" })} className={fieldClass}>
-            {ACTION_FILTERS.map((opt) => (
-              <option key={opt.value} value={opt.value}>{opt.label}</option>
-            ))}
-          </select>
+          <Select
+            {...props}
+            value={filters.action}
+            onChange={(action) => set({ action: action as LogAction | "" })}
+            options={ACTION_FILTERS}
+          />
         )}
       </Field>
       <Field label="Nivel">
         {(props) => (
-          <select {...props} value={filters.level} onChange={(e) => set({ level: e.target.value as LogLevel | "" })} className={fieldClass}>
-            {LEVEL_FILTERS.map((opt) => (
-              <option key={opt.value} value={opt.value}>{opt.label}</option>
-            ))}
-          </select>
+          <Select
+            {...props}
+            value={filters.level}
+            onChange={(level) => set({ level: level as LogLevel | "" })}
+            options={LEVEL_FILTERS}
+          />
         )}
       </Field>
-      <Field label="Desde">
-        {(props) => <input {...props} type="date" value={filters.dateFrom} onChange={(e) => set({ dateFrom: e.target.value })} className={fieldClass} />}
+      <Field key={`from-${clears}`} label="Desde">
+        {(props) => <DateField {...props} value={filters.dateFrom} onChange={(dateFrom) => set({ dateFrom })} onUnreadableChange={(from) => setUnreadable((prev) => ({ ...prev, from }))} />}
       </Field>
-      <Field label="Hasta">
-        {(props) => <input {...props} type="date" value={filters.dateTo} onChange={(e) => set({ dateTo: e.target.value })} className={fieldClass} />}
+      <Field key={`to-${clears}`} label="Hasta">
+        {(props) => <DateField {...props} value={filters.dateTo} onChange={(dateTo) => set({ dateTo })} onUnreadableChange={(to) => setUnreadable((prev) => ({ ...prev, to }))} />}
       </Field>
     </div>
   );
   const shown = <p role="status" className="text-xs text-muted">Mostrando {filtered.length} de {logs.length}</p>;
   const clear = (
-    <Button variant="ghost" icon={<X size={18} />} onClick={() => setFilters(EMPTY_FILTERS)}>Limpiar</Button>
+    <Button variant="ghost" icon={<X size={18} />} onClick={() => { setFilters(EMPTY_FILTERS); setClears(clears + 1); setUnreadable({ from: false, to: false }); }}>Limpiar</Button>
   );
 
   return (
@@ -410,13 +418,13 @@ export default function History() {
           </Button>
           {active && shown}
           {filtersOpen && (
-            <Dialog title="Filtros" onClose={() => setFiltersOpen(false)}>
+            <Dialog title="Filtros" onClose={() => { setFiltersOpen(false); setUnreadable({ from: false, to: false }); }}>
               {fields}
               <div className="mt-5 flex flex-col gap-2">
-                <Button onClick={() => setFiltersOpen(false)}>
+                <Button onClick={() => { setFiltersOpen(false); setUnreadable({ from: false, to: false }); }}>
                   Ver {filtered.length} {filtered.length === 1 ? "resultado" : "resultados"}
                 </Button>
-                {active && clear}
+                {(active || unreadable.from || unreadable.to) && clear}
               </div>
             </Dialog>
           )}
@@ -424,7 +432,7 @@ export default function History() {
       ) : (
         <Card>
           {fields}
-          {active && (
+          {(active || unreadable.from || unreadable.to) && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
               {shown}
               {clear}

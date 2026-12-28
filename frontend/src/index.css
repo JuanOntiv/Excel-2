@@ -161,7 +161,6 @@ h3 {
 button:not(:disabled),
 [role="button"]:not([aria-disabled="true"]),
 a[href],
-select:not(:disabled),
 label[for],
 input[type="checkbox"]:not(:disabled),
 input[type="radio"]:not(:disabled),
@@ -175,7 +174,6 @@ summary {
 button:disabled,
 [aria-disabled="true"],
 input:disabled,
-select:disabled,
 textarea:disabled {
   cursor: not-allowed;
 }

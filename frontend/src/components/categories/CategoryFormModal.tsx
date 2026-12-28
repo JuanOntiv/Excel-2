@@ -5,6 +5,7 @@ import { IconPicker } from "./IconPicker";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { Field } from "../ui/Field";
+import { Select } from "../ui/Select";
 import { fieldClass } from "../ui/fieldClass";
 import { categoryColor, fallbackCategoryColor } from "../../utils/categoryColor";
 import type { Category, CategoryType } from "../../types";
@@ -45,11 +46,16 @@ export function CategoryFormModal({ category, onClose, onSubmit }: Props) {
         </Field>
         <Field label="Tipo">
           {(props) => (
-            <select {...props} value={type} onChange={(e) => setType(e.target.value as CategoryType)} className={fieldClass}>
-              <option value="expense">Salió</option>
-              <option value="income">Entró</option>
-              <option value="both">Ambos</option>
-            </select>
+            <Select
+              {...props}
+              value={type}
+              onChange={(value) => setType(value as CategoryType)}
+              options={[
+                { value: "expense", label: "Salió" },
+                { value: "income", label: "Entró" },
+                { value: "both", label: "Ambos" },
+              ]}
+            />
           )}
         </Field>
         <IconPicker

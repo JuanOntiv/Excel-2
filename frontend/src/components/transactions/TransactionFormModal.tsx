@@ -4,9 +4,12 @@ import type { Category, Transaction, TransactionType, Wallet } from "../../types
 import { todayKey } from "../../utils/date";
 import { amountErrorMessage, parseAmountInput, sanitizeAmountInput } from "../../utils/numberInput";
 import { Button } from "../ui/Button";
+import { DateField } from "../ui/DateField";
+import { dateError } from "../ui/dateError";
 import { Dialog } from "../ui/Dialog";
 import { Field } from "../ui/Field";
 import { fieldClass } from "../ui/fieldClass";
+import { Select } from "../ui/Select";
 import { Segmented } from "../ui/Segmented";
 
 interface Props {
@@ -39,14 +42,17 @@ export function TransactionFormModal({ initialType, categories, wallets, default
   const [description, setDescription] = useState(transaction?.description ?? "");
   const [amount, setAmount] = useState(transaction?.amount?.toString() ?? "");
   const [date, setDate] = useState(transaction?.date ? transaction.date.slice(0, 10) : todayKey());
+  const [dateUnreadable, setDateUnreadable] = useState(false);
   const [selectedCategoryId, setCategoryId] = useState(transaction?.category_id ?? "");
   // Al editar manda la cartera real de la transacción; al crear, la del contexto.
   const [walletId, setWalletId] = useState(transaction ? transaction.wallet_id ?? "" : defaultWalletId ?? "");
-  const [errors, setErrors] = useState<{ amount?: string; category?: string; save?: string }>({});
+  const [errors, setErrors] = useState<{ amount?: string; category?: string; date?: string; save?: string }>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   // El estado tarda un render; la referencia frena un segundo envío inmediato.
   const submitting = useRef(false);
   const amountRef = useRef<HTMLInputElement>(null);
+  const dateRef = useRef<HTMLInputElement>(null);
+  const categoryRef = useRef<HTMLElement>(null);
 
   const options = categories.filter(
     (c) => (c.type === type || c.type === "both") && (!c.is_hidden || c.id === transaction?.category_id)
@@ -83,6 +89,13 @@ export function TransactionFormModal({ initialType, categories, wallets, default
     }
     if (!categoryId) {
       setErrors({ category: "Selecciona una categoría." });
+      categoryRef.current?.focus();
+      return;
+    }
+
+    if (!date) {
+      setErrors({ date: dateError(dateUnreadable) });
+      dateRef.current?.focus();
       return;
     }
 
@@ -134,29 +147,40 @@ export function TransactionFormModal({ initialType, categories, wallets, default
         <Field label="Categoría"
           error={isGone ? "La categoría de este movimiento ya no existe. Elige otra." : errors.category}>
           {(props) => (
-            <select {...props} required value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={fieldClass}>
-              {isLoadingOwn && <option value={categoryId}>Cargando categorías...</option>}
-              {isGone && options.length > 0 && <option value="">Elige una categoría</option>}
-              {!isLoadingOwn && options.length === 0 && <option value="">Sin categorías disponibles</option>}
-              {options.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
+            <Select
+              {...props}
+              ref={categoryRef}
+              required
+              value={categoryId}
+              onChange={setCategoryId}
+              options={[
+                ...(isLoadingOwn ? [{ value: categoryId, label: "Cargando categorías..." }] : []),
+                ...(isGone && options.length > 0 ? [{ value: "", label: "Elige una categoría" }] : []),
+                ...(!isLoadingOwn && options.length === 0 ? [{ value: "", label: "Sin categorías disponibles" }] : []),
+                ...options.map((c) => ({ value: c.id, label: c.name })),
+              ]}
+            />
           )}
         </Field>
 
-        <Field label="Fecha">
-          {(props) => <input {...props} type="date" required value={date} onChange={(e) => setDate(e.target.value)} className={fieldClass} />}
+        <Field label="Fecha" error={errors.date}>
+          {(props) => (
+            <DateField {...props} ref={dateRef} required value={date} onUnreadableChange={setDateUnreadable}
+              onChange={(value) => { setDate(value); setErrors((prev) => ({ ...prev, date: undefined })); }} />
+          )}
         </Field>
 
         <Field label="Cartera">
           {(props) => (
-            <select {...props} value={selectedWalletId} onChange={(e) => setWalletId(e.target.value)} className={fieldClass}>
-              <option value="">General (sin cartera específica)</option>
-              {assignableWallets.map((w) => (
-                <option key={w.id} value={w.id}>{w.name}</option>
-              ))}
-            </select>
+            <Select
+              {...props}
+              value={selectedWalletId}
+              onChange={setWalletId}
+              options={[
+                { value: "", label: "General" },
+                ...assignableWallets.map((w) => ({ value: w.id, label: w.name })),
+              ]}
+            />
           )}
         </Field>
 

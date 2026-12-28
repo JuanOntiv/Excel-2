@@ -244,8 +244,8 @@ describe("pantalla de metas", () => {
     await user.click(screen.getByRole("button", { name: "Nueva meta" }));
     await user.type(screen.getByLabelText("Nombre"), "Viaje");
     await user.type(screen.getByLabelText("Monto objetivo"), "1500.50");
-    await user.type(screen.getByLabelText("Desde"), "2026-12-01");
-    await user.type(screen.getByLabelText("Hasta"), "2026-12-31");
+    await user.type(screen.getByLabelText("Desde"), "01/12/2026");
+    await user.type(screen.getByLabelText("Hasta"), "31/12/2026");
     await user.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Meta creada."));
     expect(JSON.parse(mock.history.post[0].data)).toEqual({
@@ -253,6 +253,19 @@ describe("pantalla de metas", () => {
       wallet_id: null, category_id: null,
     });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("sin fechas no guarda y las pide en cada campo", async () => {
+    const { user } = show([]);
+    await user.click(screen.getByRole("button", { name: "Nueva meta" }));
+    await user.type(screen.getByLabelText("Nombre"), "Viaje");
+    await user.type(screen.getByLabelText("Monto objetivo"), "10");
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(screen.getAllByText("Selecciona una fecha.")).toHaveLength(2);
+    expect(screen.getByLabelText("Desde")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Hasta")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Desde")).toHaveFocus();
+    expect(mock.history.post).toHaveLength(0);
   });
 
   it("al editar se puede borrar la descripción", async () => {

@@ -1,12 +1,15 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useCategories } from "../../hooks/useCategories";
 import type { WalletRule, WalletRuleType, TransactionType } from "../../types";
 import type { WalletRulePayload } from "../../api/walletRules";
 import { sanitizeAmountInput, parseAmountInput } from "../../utils/numberInput";
 import { Button } from "../ui/Button";
+import { DateField } from "../ui/DateField";
+import { dateError } from "../ui/dateError";
 import { Dialog } from "../ui/Dialog";
 import { Field } from "../ui/Field";
+import { Select } from "../ui/Select";
 import { fieldClass } from "../ui/fieldClass";
 
 interface Props {
@@ -33,12 +36,26 @@ export function WalletRuleFormModal({ rule, onClose, onSubmit }: Props) {
   const [keyword, setKeyword] = useState(rule?.keyword ?? "");
   const [dateFrom, setDateFrom] = useState(rule?.date_from?.slice(0, 10) ?? "");
   const [dateTo, setDateTo] = useState(rule?.date_to?.slice(0, 10) ?? "");
+  const [fromUnreadable, setFromUnreadable] = useState(false);
+  const [toUnreadable, setToUnreadable] = useState(false);
+  const [dateErrors, setDateErrors] = useState<{ from?: string; to?: string }>({});
+  const fromRef = useRef<HTMLInputElement>(null);
+  const toRef = useRef<HTMLInputElement>(null);
   const [amountFrom, setAmountFrom] = useState(rule?.amount_from?.toString() ?? "");
   const [amountTo, setAmountTo] = useState(rule?.amount_to?.toString() ?? "");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const categoryId = selectedCategoryId || categories[0]?.id || "";
+
+  function changeRuleType(next: WalletRuleType) {
+    setRuleType(next);
+    // Los campos de fecha vuelven a empezar: sin texto a medias ni avisos.
+    setFromUnreadable(false);
+    setToUnreadable(false);
+    setDateErrors({});
+    setError(null);
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -55,7 +72,14 @@ export function WalletRuleFormModal({ rule, onClose, onSubmit }: Props) {
       if (!keyword.trim()) return setError("Escribe lo que dice el concepto.");
       payload.keyword = keyword.trim();
     } else if (ruleType === "DateRange") {
-      if (!dateFrom || !dateTo) return setError("Completa ambas fechas.");
+      if (!dateFrom || !dateTo) {
+        setDateErrors({
+          from: dateFrom ? undefined : dateError(fromUnreadable),
+          to: dateTo ? undefined : dateError(toUnreadable),
+        });
+        (dateFrom ? toRef : fromRef).current?.focus();
+        return;
+      }
       payload.date_from = dateFrom;
       payload.date_to = dateTo;
     } else if (ruleType === "AmountRange") {
@@ -82,22 +106,26 @@ export function WalletRuleFormModal({ rule, onClose, onSubmit }: Props) {
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <Field label="Tipo de regla">
           {(props) => (
-            <select {...props} value={ruleType} onChange={(e) => setRuleType(e.target.value as WalletRuleType)} disabled={!!rule} className={fieldClass}>
-              {Object.entries(ruleTypeLabels).map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
-            </select>
+            <Select
+              {...props}
+              value={ruleType}
+              onChange={(value) => changeRuleType(value as WalletRuleType)}
+              disabled={!!rule}
+              options={Object.entries(ruleTypeLabels).map(([value, label]) => ({ value, label }))}
+            />
           )}
         </Field>
 
         {ruleType === "Category" && (
           <Field label="Categoría">
             {(props) => (
-              <select {...props} value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={fieldClass}>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
+              <Select
+                {...props}
+                value={categoryId}
+                missingLabel="Categoría no disponible"
+                onChange={setCategoryId}
+                options={categories.map((c) => ({ value: c.id, label: c.name }))}
+              />
             )}
           </Field>
         )}
@@ -105,10 +133,15 @@ export function WalletRuleFormModal({ rule, onClose, onSubmit }: Props) {
         {ruleType === "TransactionType" && (
           <Field label="Tipo">
             {(props) => (
-              <select {...props} value={transactionType} onChange={(e) => setTransactionType(e.target.value as TransactionType)} className={fieldClass}>
-                <option value="income">Entró</option>
-                <option value="expense">Salió</option>
-              </select>
+              <Select
+                {...props}
+                value={transactionType}
+                onChange={(value) => setTransactionType(value as TransactionType)}
+                options={[
+                  { value: "income", label: "Entró" },
+                  { value: "expense", label: "Salió" },
+                ]}
+              />
             )}
           </Field>
         )}
@@ -120,12 +153,18 @@ export function WalletRuleFormModal({ rule, onClose, onSubmit }: Props) {
         )}
 
         {ruleType === "DateRange" && (
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Desde">
-              {(props) => <input {...props} type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className={fieldClass} />}
+          <div className="grid grid-cols-1 gap-3 min-[26rem]:grid-cols-2">
+            <Field label="Desde" error={dateErrors.from}>
+              {(props) => (
+                <DateField {...props} ref={fromRef} required value={dateFrom} onUnreadableChange={setFromUnreadable}
+                  onChange={(value) => { setDateFrom(value); setDateErrors((prev) => ({ ...prev, from: undefined })); }} />
+              )}
             </Field>
-            <Field label="Hasta">
-              {(props) => <input {...props} type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className={fieldClass} />}
+            <Field label="Hasta" error={dateErrors.to}>
+              {(props) => (
+                <DateField {...props} ref={toRef} required value={dateTo} onUnreadableChange={setToUnreadable}
+                  onChange={(value) => { setDateTo(value); setDateErrors((prev) => ({ ...prev, to: undefined })); }} />
+              )}
             </Field>
           </div>
         )}

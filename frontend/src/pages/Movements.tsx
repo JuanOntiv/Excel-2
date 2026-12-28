@@ -17,8 +17,8 @@ import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { ErrorState } from "../components/ui/ErrorState";
 import { Field } from "../components/ui/Field";
-import { fieldClass } from "../components/ui/fieldClass";
 import { PageHeader } from "../components/ui/PageHeader";
+import { Select } from "../components/ui/Select";
 import { Segmented } from "../components/ui/Segmented";
 import { Skeleton } from "../components/ui/Skeleton";
 import { useConfirm } from "../context/ConfirmContextValue";
@@ -140,27 +140,29 @@ export default function Movements() {
           options={VIEWS}
           onChange={(v) => setParams(v === "all" ? {} : { type: v }, { replace: true })}
         />
-        <div className="grid w-full grid-cols-2 gap-3 md:w-auto md:min-w-80">
+        <div className="grid w-full grid-cols-2 gap-3 md:w-80">
           <Field label="Periodo">
             {(props) => (
-              <select {...props} value={period} onChange={(e) => setPeriod(e.target.value as Period)} className={fieldClass}>
-                {PERIOD_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
-                ))}
-              </select>
+              <Select
+                {...props}
+                value={period}
+                onChange={(value) => setPeriod(value as Period)}
+                options={PERIOD_OPTIONS}
+              />
             )}
           </Field>
           <Field label="Cartera">
             {(props) => (
-              <select {...props} value={walletId ?? ""} onChange={(e) => setWalletId(e.target.value || null)} className={fieldClass}>
-                <option value="">General</option>
-                {assignable.map((w) => (
-                  <option key={w.id} value={w.id}>{w.name}</option>
-                ))}
-                {walletId && !assignable.some((w) => w.id === walletId) && (
-                  <option value={walletId}>Cartera elegida</option>
-                )}
-              </select>
+              <Select
+                {...props}
+                value={walletId ?? ""}
+                onChange={(value) => setWalletId(value || null)}
+                options={[
+                  { value: "", label: "General" },
+                  ...assignable.map((w) => ({ value: w.id, label: w.name })),
+                  ...(walletId && !assignable.some((w) => w.id === walletId) ? [{ value: walletId, label: "Cartera elegida" }] : []),
+                ]}
+              />
             )}
           </Field>
         </div>

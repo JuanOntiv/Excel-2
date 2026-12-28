@@ -24,7 +24,7 @@ test("un movimiento nuevo propone la fecha local, no la de UTC", () => {
   render(
     <TransactionFormModal initialType="expense" categories={[]} wallets={[]} defaultWalletId={null} transaction={null} onClose={vi.fn()} onSubmit={vi.fn()} />,
   );
-  expect(screen.getByLabelText("Fecha")).toHaveValue("2026-12-23");
+  expect(screen.getByLabelText("Fecha")).toHaveValue("23/12/2026");
 });
 
 test("la próxima ejecución se muestra en su mismo día", () => {
@@ -59,8 +59,7 @@ test("editar una meta conserva sus fechas", () => {
     status: "active", is_active: true, created_at: "2026-12-01T00:00:00", updated_at: "2026-12-01T00:00:00",
     current_amount: 0, remaining: 100, percentage: 0, is_on_track: true, can_close: false,
   };
-  const { container } = render(<GoalFormModal goal={goal} onClose={vi.fn()} onSubmit={vi.fn()} />);
-  const [start, end] = container.querySelectorAll('input[type="date"]');
-  expect(start).toHaveValue("2026-12-01");
-  expect(end).toHaveValue("2026-12-31");
+  render(<GoalFormModal goal={goal} onClose={vi.fn()} onSubmit={vi.fn()} />);
+  expect(screen.getByLabelText("Desde")).toHaveValue("01/12/2026");
+  expect(screen.getByLabelText("Hasta")).toHaveValue("31/12/2026");
 });

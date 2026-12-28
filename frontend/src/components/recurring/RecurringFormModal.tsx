@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useCategories } from "../../hooks/useCategories";
 import { Button } from "../ui/Button";
+import { DateField } from "../ui/DateField";
+import { dateError } from "../ui/dateError";
 import { Dialog } from "../ui/Dialog";
 import { Field } from "../ui/Field";
 import { fieldClass } from "../ui/fieldClass";
+import { Select } from "../ui/Select";
 import { Segmented } from "../ui/Segmented";
 import { FREQUENCY_LABELS } from "./frequencyLabels";
 import { todayKey } from "../../utils/date";
@@ -38,6 +41,10 @@ export function RecurringFormModal({ recurring, onClose, onSubmit }: Props) {
   const [type, setType] = useState<TransactionType>(recurring?.type ?? "expense");
   const [frequency, setFrequency] = useState<RecurringFrequency>(recurring?.frequency ?? "Monthly");
   const [startDate, setStartDate] = useState(recurring?.start_date.slice(0, 10) ?? todayKey());
+  const [dateUnreadable, setDateUnreadable] = useState(false);
+  const [startDateError, setStartDateError] = useState<string>();
+  const startDateRef = useRef<HTMLInputElement>(null);
+  const categoryRef = useRef<HTMLElement>(null);
   const [autoExecute, setAutoExecute] = useState(recurring?.auto_execute ?? true);
   const [selectedCategoryId, setCategoryId] = useState(recurring?.category_id ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -70,6 +77,13 @@ export function RecurringFormModal({ recurring, onClose, onSubmit }: Props) {
 
     if (!categoryId) {
       setError("Selecciona una categoría.");
+      categoryRef.current?.focus();
+      return;
+    }
+
+    if (!startDate) {
+      setStartDateError(dateError(dateUnreadable));
+      startDateRef.current?.focus();
       return;
     }
 
@@ -115,35 +129,37 @@ export function RecurringFormModal({ recurring, onClose, onSubmit }: Props) {
         </Field>
         <Field label="Categoría" error={isGone ? "La categoría de esta recurrencia ya no existe. Elige otra." : undefined}>
           {(props) => (
-            <select {...props} required value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={fieldClass}>
-              {isLoadingOwn && <option value={categoryId}>Cargando categorías...</option>}
-              {isGone && categories.length > 0 && <option value="">Elige una categoría</option>}
-              {!isLoadingOwn && categories.length === 0 && <option value="">Sin categorías disponibles</option>}
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
+            <Select
+              {...props}
+              ref={categoryRef}
+              required
+              value={categoryId}
+              onChange={setCategoryId}
+              options={[
+                ...(isLoadingOwn ? [{ value: categoryId, label: "Cargando categorías..." }] : []),
+                ...(isGone && categories.length > 0 ? [{ value: "", label: "Elige una categoría" }] : []),
+                ...(!isLoadingOwn && categories.length === 0 ? [{ value: "", label: "Sin categorías disponibles" }] : []),
+                ...categories.map((c) => ({ value: c.id, label: c.name })),
+              ]}
+            />
           )}
         </Field>
         <div className="grid grid-cols-1 gap-4 min-[26rem]:grid-cols-2">
           <Field label="Frecuencia">
             {(props) => (
-              <select
+              <Select
                 {...props}
                 value={frequency}
-                onChange={(e) => setFrequency(e.target.value as RecurringFrequency)}
+                onChange={(value) => setFrequency(value as RecurringFrequency)}
                 disabled={isEditing}
-                className={fieldClass}
-              >
-                {Object.entries(FREQUENCY_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>{label}</option>
-                ))}
-              </select>
+                options={Object.entries(FREQUENCY_LABELS).map(([value, label]) => ({ value, label }))}
+              />
             )}
           </Field>
-          <Field label="Fecha de inicio">
+          <Field label="Fecha de inicio" error={startDateError}>
             {(props) => (
-              <input {...props} type="date" required disabled={isEditing} value={startDate} onChange={(e) => setStartDate(e.target.value)} className={fieldClass} />
+              <DateField {...props} ref={startDateRef} required disabled={isEditing} value={startDate} onUnreadableChange={setDateUnreadable}
+                onChange={(value) => { setStartDate(value); setStartDateError(undefined); }} />
             )}
           </Field>
         </div>
