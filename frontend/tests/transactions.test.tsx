@@ -94,6 +94,28 @@ describe("formulario de transacciones", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it("guarda «1,500.50» como 1500.5", async () => {
+    mock.onPost("/transactions/").reply(201, transaction);
+    const onClose = renderForm();
+    const user = userEvent.setup();
+    await user.type(fields().name, "Compra");
+    await user.type(fields().amount, "1,500.50");
+    expect(fields().amount).toHaveValue("1,500.50");
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(JSON.parse(mock.history.post[0].data)).toMatchObject({ amount: 1500.5 });
+  });
+
+  it("no guarda una coma ambigua y explica cómo escribir el monto", async () => {
+    renderForm();
+    const user = userEvent.setup();
+    await user.type(fields().name, "Compra");
+    await user.type(fields().amount, "12,50");
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(screen.getByText(/Usa la coma solo para miles/)).toBeInTheDocument();
+    expect(mock.history.post).toHaveLength(0);
+  });
+
   it("mantiene abierto el formulario y los datos cuando falla el guardado", async () => {
     mock.onPatch("/transactions/tx").reply(500);
     useTransactionsStore.setState({ items: [transaction] });

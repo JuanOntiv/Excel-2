@@ -61,7 +61,7 @@ function CoinStack({ x, base, coins, rx, ry, thickness, metal, ridges = 0 }: Sta
 
 /**
  * Logo de la marca: tres pilas de monedas que crecen. Es la versión para tamaños
- * chicos; <LogoArt> es la detallada. public/favicon.svg repite este mismo dibujo,
+ * chicos; <LogoArt> es la detallada. public/favicon.svg repite este dibujo sin el cuadro,
  * así que un cambio aquí se copia allá.
  */
 export function Logo({ size = 38, className = "" }: LogoProps) {

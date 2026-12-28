@@ -8,7 +8,7 @@ import { fieldClass } from "../ui/fieldClass";
 import { Segmented } from "../ui/Segmented";
 import { FREQUENCY_LABELS } from "./frequencyLabels";
 import { todayKey } from "../../utils/date";
-import { parseAmountInput, sanitizeAmountInput } from "../../utils/numberInput";
+import { amountErrorMessage, parseAmountInput, sanitizeAmountInput } from "../../utils/numberInput";
 import type { RecurringFrequency, RecurringTransaction, TransactionType } from "../../types";
 
 interface Props {
@@ -64,7 +64,7 @@ export function RecurringFormModal({ recurring, onClose, onSubmit }: Props) {
 
     const parsedAmount = parseAmountInput(amount);
     if (!(parsedAmount > 0)) {
-      setError("El monto debe ser un número mayor a 0.");
+      setError(amountErrorMessage(amount));
       return;
     }
 

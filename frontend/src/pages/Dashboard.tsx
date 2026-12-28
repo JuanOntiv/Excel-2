@@ -7,6 +7,7 @@ import { MonthStatCard } from "../components/home/MonthStatCard";
 import { SpendableCard } from "../components/home/SpendableCard";
 import { TopCategories } from "../components/home/TopCategories";
 import { UpcomingCard } from "../components/home/UpcomingCard";
+import { ThemeToggle } from "../components/common/ThemeToggle";
 import { NotificationBell } from "../components/notifications/NotificationBell";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -171,6 +172,7 @@ export default function Dashboard() {
           <Button icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate()}>
             Nuevo movimiento
           </Button>
+          <ThemeToggle look="plain" />
           <NotificationBell align="right" />
         </div>
       </header>

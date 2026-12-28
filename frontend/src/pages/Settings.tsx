@@ -9,6 +9,7 @@ import { useConfirm } from "../context/ConfirmContextValue";
 import { useToast } from "../context/ToastContextValue";
 import { updateProfile, deactivateAccount, changePassword, logoutAllDevices } from "../api/users";
 import { PasswordChecks } from "../components/common/PasswordChecks";
+import { ThemeToggle } from "../components/common/ThemeToggle";
 import { NotificationBell } from "../components/notifications/NotificationBell";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -167,13 +168,15 @@ export default function Settings() {
     <div className="flex flex-col gap-3 text-ink md:gap-4">
       <PageHeader
         title="Configuración"
+        subtitle="Tus datos, tu contraseña y la seguridad de tu cuenta"
         actions={
           <>
             <Button className="max-md:hidden" icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate()}>
               Nuevo movimiento
             </Button>
-            {/* En móvil la campana ya está en el encabezado. */}
-            <div className="hidden md:block">
+            {/* En móvil el tema y la campana ya están en el encabezado. */}
+            <div className="hidden items-center gap-2 md:flex">
+              <ThemeToggle look="plain" />
               <NotificationBell align="right" />
             </div>
           </>
@@ -227,11 +230,11 @@ export default function Settings() {
                 { value: "light", label: "Claro" },
                 { value: "dark", label: "Oscuro" },
               ]}
-              onChange={(value) => {
-                if (value !== theme) toggleTheme();
+              onChange={(value, button) => {
+                if (value !== theme) toggleTheme(button);
               }}
             />
-            <p className="mt-2 text-xs text-muted">También puedes cambiarlo desde el menú de tu cuenta.</p>
+            <p className="mt-2 text-xs text-muted">También puedes cambiarlo desde el encabezado o el menú de tu cuenta.</p>
           </Card>
         </div>
 

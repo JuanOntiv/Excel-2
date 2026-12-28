@@ -9,6 +9,7 @@ import { MovementsTabs } from "../components/layout/MovementsTabs";
 import { MovementFilters } from "../components/movements/MovementFilters";
 import { MovementList } from "../components/movements/MovementList";
 import { MovementsSummary } from "../components/movements/MovementsSummary";
+import { ThemeToggle } from "../components/common/ThemeToggle";
 import { NotificationBell } from "../components/notifications/NotificationBell";
 import { applyFilters, EMPTY_FILTERS } from "../components/transactions/transactionFilters";
 import type { TxFilters } from "../components/transactions/transactionFilters";
@@ -112,6 +113,7 @@ export default function Movements() {
       <MovementsTabs />
       <PageHeader
         title="Movimientos"
+        subtitle="Todo lo que entra y sale de tu dinero"
         actions={
           <>
             <ExportMenu onExport={handleExport} />
@@ -121,8 +123,9 @@ export default function Movements() {
             >
               Nuevo movimiento
             </Button>
-            {/* En móvil la campana ya está en el encabezado. */}
-            <div className="hidden md:block">
+            {/* En móvil el tema y la campana ya están en el encabezado. */}
+            <div className="hidden items-center gap-2 md:flex">
+              <ThemeToggle look="plain" />
               <NotificationBell align="right" />
             </div>
           </>

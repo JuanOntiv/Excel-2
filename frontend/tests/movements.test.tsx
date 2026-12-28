@@ -15,6 +15,7 @@ import type { Category, Transaction, TransactionType, Wallet } from "../src/type
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 const confirm = vi.hoisted(() => vi.fn());
+vi.mock("../src/context/ThemeContextValue", () => ({ useTheme: () => ({ theme: "light", toggleTheme: vi.fn() }) }));
 vi.mock("../src/context/ToastContextValue", () => ({ useToast: () => ({ toast }) }));
 vi.mock("../src/context/ConfirmContextValue", () => ({ useConfirm: () => confirm }));
 vi.mock("../src/components/notifications/NotificationBell", () => ({ NotificationBell: () => null }));

@@ -7,6 +7,7 @@ import { TimeBarChart } from "../components/charts/TimeBarChart";
 import { ExportMenu } from "../components/common/ExportMenu";
 import { MovementFilters } from "../components/movements/MovementFilters";
 import { MovementList } from "../components/movements/MovementList";
+import { ThemeToggle } from "../components/common/ThemeToggle";
 import { NotificationBell } from "../components/notifications/NotificationBell";
 import { applyFilters, EMPTY_FILTERS } from "../components/transactions/transactionFilters";
 import type { TxFilters } from "../components/transactions/transactionFilters";
@@ -125,8 +126,9 @@ function Detail({ wallet }: { wallet: Wallet }) {
             <Button className="max-md:hidden" icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate({ walletId: scope })}>
               Nuevo movimiento
             </Button>
-            {/* En móvil la campana ya está en el encabezado. */}
-            <div className="hidden md:block">
+            {/* En móvil el tema y la campana ya están en el encabezado. */}
+            <div className="hidden items-center gap-2 md:flex">
+              <ThemeToggle look="plain" />
               <NotificationBell align="right" />
             </div>
           </>

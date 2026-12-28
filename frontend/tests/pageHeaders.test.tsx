@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import MockAdapter from "axios-mock-adapter";
 import type { ComponentType } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -76,11 +76,12 @@ describe("encabezados de pantalla", () => {
     ["Historial", History],
     ["Configuración", Settings],
     ["Administración", Admin],
-  ])("%s esconde «Nuevo movimiento» bajo md", (_name, Page, path, pattern) => {
+  ])("%s esconde «Nuevo movimiento» bajo md y ofrece cambiar el tema", (_name, Page, path, pattern) => {
     show(Page, path, pattern);
     const header = screen.getByRole("heading", { level: 1 }).closest("header")!;
     const button = [...header.querySelectorAll("button")].find((b) => b.textContent === "Nuevo movimiento");
     expect(button).toHaveClass("max-md:hidden");
+    expect(within(header).getByRole("button", { name: "Cambiar a modo oscuro" })).toBeInTheDocument();
   });
 
   it.each<[string, ComponentType]>([

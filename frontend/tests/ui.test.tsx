@@ -105,7 +105,7 @@ test("Segmented avisa el cambio", async () => {
   expect(screen.getByRole("button", { name: "Salió" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByRole("button", { name: "Entró" })).toHaveAttribute("aria-pressed", "false");
   await userEvent.setup().click(screen.getByRole("button", { name: "Entró" }));
-  expect(onChange).toHaveBeenCalledWith("income");
+  expect(onChange).toHaveBeenCalledWith("income", screen.getByRole("button", { name: "Entró" }));
 });
 
 // jsdom no mide: con base 0 (flex-1) una etiqueta larga se salía de su pastilla en móvil.

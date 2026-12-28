@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router-dom";
-import { History, LogOut, Moon, Settings, Sun } from "lucide-react";
+import { ChevronUp, History, LogOut, Settings } from "lucide-react";
 import { useAuth } from "../../context/AuthContextValue";
 import { useTheme } from "../../context/ThemeContextValue";
+import { ThemeIcon } from "../common/ThemeIcon";
 import { Dialog } from "../ui/Dialog";
 import { ADMIN_ITEM } from "./navItems";
 
@@ -48,7 +49,6 @@ export function AccountMenu({ placement }: { placement: "sidebar" | "sheet" }) {
     { to: "/settings", label: "Configuración", icon: Settings },
     ...(sheet && user?.is_admin ? [ADMIN_ITEM] : []),
   ];
-  const ThemeIcon = theme === "dark" ? Sun : Moon;
 
   const items = (
     <div className="flex flex-col gap-1">
@@ -58,8 +58,8 @@ export function AccountMenu({ placement }: { placement: "sidebar" | "sheet" }) {
           {label}
         </Link>
       ))}
-      <button type="button" onClick={toggleTheme} className={ITEM}>
-        <ThemeIcon size={18} aria-hidden="true" />
+      <button type="button" onClick={(e) => toggleTheme(e.currentTarget)} className={ITEM}>
+        <ThemeIcon size={18} />
         {theme === "dark" ? "Modo claro" : "Modo oscuro"}
       </button>
       <button type="button" onClick={handleLogout} className={`${ITEM} text-danger`}>
@@ -113,13 +113,18 @@ export function AccountMenu({ placement }: { placement: "sidebar" | "sheet" }) {
         aria-expanded={open}
         aria-label={`Cuenta de ${user?.name ?? ""}`}
         title="Cuenta"
-        className="flex min-h-11 w-full items-center justify-center gap-3 rounded-control hover:bg-chip min-[68.75rem]:justify-start min-[68.75rem]:px-2 min-[68.75rem]:py-1"
+        className={`flex min-h-11 w-full items-center justify-center gap-3 rounded-control hover:bg-chip min-[68.75rem]:justify-start min-[68.75rem]:px-2 min-[68.75rem]:py-1 ${open ? "bg-chip" : ""}`}
       >
         {avatar}
         <span className="hidden min-w-0 flex-1 text-left min-[68.75rem]:block">
           <span className="block truncate text-sm font-semibold">{user?.name}</span>
           <span className="block truncate text-xs text-muted">{user?.mail}</span>
         </span>
+        <ChevronUp
+          size={16}
+          aria-hidden="true"
+          className={`hidden shrink-0 text-muted transition-transform min-[68.75rem]:block ${open ? "rotate-180" : ""}`}
+        />
       </button>
     </div>
   );

@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Pencil, Trash2 } from "lucide-react";
+import { ChevronDown, Pencil, Trash2 } from "lucide-react";
 import { formatDateOnly, formatDayLabel, formatSignedCurrency, todayKey } from "../../utils/date";
 import type { Category, Transaction } from "../../types";
 import { CategoryMark } from "../categories/CategoryMark";
 import { Button } from "../ui/Button";
+import { Pager } from "../ui/Pager";
 
 interface MovementListProps {
   transactions: Transaction[];
@@ -94,17 +95,7 @@ export function MovementList({ transactions, categories, onEdit, onDelete }: Mov
         </div>
       ))}
 
-      {totalPages > 1 && (
-        <nav aria-label="Páginas del historial" className="mt-2 flex items-center justify-center gap-3">
-          <Button variant="secondary" aria-label="Página anterior" disabled={current === 0} onClick={() => setPage(current - 1)}>
-            <ChevronLeft size={18} aria-hidden="true" />
-          </Button>
-          <span className="text-sm text-muted">{current + 1} de {totalPages}</span>
-          <Button variant="secondary" aria-label="Página siguiente" disabled={current === totalPages - 1} onClick={() => setPage(current + 1)}>
-            <ChevronRight size={18} aria-hidden="true" />
-          </Button>
-        </nav>
-      )}
+      <Pager label="Páginas del historial" page={current} totalPages={totalPages} onChange={setPage} />
     </div>
   );
 }

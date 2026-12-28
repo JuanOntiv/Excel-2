@@ -9,7 +9,8 @@ import { Card } from "../components/ui/Card";
 // Datos de ejemplo de la maqueta: alto de la barra de cada día de diciembre (0 = sin gasto).
 const DAYS = [0, 64, 0, 58, 98, 0, 0, 48, 0, 40, 0, 121, 0, 61, 0, 107, 77, 222, 285, 215, 125, 141, 159, 211, 0, 0, 0, 0, 0, 0, 0];
 const TODAY = 23;
-const HIGHEST = [17, 18]; // los dos días más altos, como en el inicio
+const RECENT_FROM = 17; // en claro se marcan los días recientes
+const HIGHEST = [17, 18]; // en oscuro, los dos días más altos, como en el inicio
 
 const CHIPS: [LucideIcon, string][] = [
   [Utensils, "Comida"],
@@ -24,8 +25,9 @@ const CTA = "inline-flex min-h-14 items-center rounded-control px-7 text-lg font
 
 function barClass(day: number, height: number): string {
   if (day === TODAY) return "fill-gold";
-  if (HIGHEST.includes(day)) return "fill-chart";
-  return height > 0 ? "fill-bar" : "fill-track";
+  const light = day >= RECENT_FROM && height > 0 ? "fill-ink" : "fill-[#d5d8dc]";
+  if (HIGHEST.includes(day)) return `${light} dark:fill-chart`;
+  return `${light} ${height > 0 ? "dark:fill-bar" : "dark:fill-track"}`;
 }
 
 function Sample({ className = "text-muted" }: { className?: string }) {

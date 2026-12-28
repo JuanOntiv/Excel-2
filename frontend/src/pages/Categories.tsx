@@ -4,6 +4,7 @@ import { CategoryFormModal } from "../components/categories/CategoryFormModal";
 import { CategoryMark } from "../components/categories/CategoryMark";
 import { IconDialog } from "../components/categories/IconDialog";
 import { MovementsTabs } from "../components/layout/MovementsTabs";
+import { ThemeToggle } from "../components/common/ThemeToggle";
 import { NotificationBell } from "../components/notifications/NotificationBell";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -145,6 +146,7 @@ export default function Categories() {
       <MovementsTabs />
       <PageHeader
         title="Categorías"
+        subtitle="Sirven para clasificar tus movimientos y ver en qué se va tu dinero"
         actions={
           <>
             <Button variant="surface" icon={<Tag size={18} />} onClick={() => setForm({ category: null })}>
@@ -153,8 +155,9 @@ export default function Categories() {
             <Button className="max-md:hidden" icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate()}>
               Nuevo movimiento
             </Button>
-            {/* En móvil la campana ya está en el encabezado. */}
-            <div className="hidden md:block">
+            {/* En móvil el tema y la campana ya están en el encabezado. */}
+            <div className="hidden items-center gap-2 md:flex">
+              <ThemeToggle look="plain" />
               <NotificationBell align="right" />
             </div>
           </>

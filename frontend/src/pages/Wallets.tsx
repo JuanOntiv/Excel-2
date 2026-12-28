@@ -3,6 +3,7 @@ import { Pencil, Plus, Trash2, Wallet as WalletIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { BigFigure } from "../components/home/BigFigure";
 import { money } from "../components/movements/summary";
+import { ThemeToggle } from "../components/common/ThemeToggle";
 import { NotificationBell } from "../components/notifications/NotificationBell";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -45,7 +46,7 @@ function WalletCard({ wallet, transactions, isLoading, onEdit, onDelete }: Walle
   }`;
 
   return (
-    <Card as="article" tone={general ? "hero" : "plain"} className={`relative ${general ? "col-span-full" : ""}`}>
+    <Card as="article" tone={general ? "hero" : "plain"} className={`relative ${general ? "col-span-full dark:bg-wine" : ""}`}>
       <Link
         to={`/wallets/${wallet.id}`}
         className={`flex flex-col gap-3 rounded-control ${general ? "lg:flex-row lg:items-end lg:justify-between lg:gap-8" : ""}`}
@@ -64,11 +65,11 @@ function WalletCard({ wallet, transactions, isLoading, onEdit, onDelete }: Walle
           <dl className={`grid grid-cols-2 gap-x-4 gap-y-2 text-sm ${general ? "md:flex md:gap-x-10" : ""}`}>
             <div>
               <dt className={quiet}>Entró este mes</dt>
-              <dd className={`font-semibold ${general ? "md:text-xl" : ""}`}>{money(month.total_income)}</dd>
+              <dd className={`font-semibold ${general ? "md:text-xl" : "dark:text-income"}`}>{money(month.total_income)}</dd>
             </div>
             <div>
               <dt className={quiet}>Salió este mes</dt>
-              <dd className={`font-semibold ${general ? "md:text-xl" : ""}`}>{money(month.total_expenses)}</dd>
+              <dd className={`font-semibold ${general ? "md:text-xl" : "dark:text-gold"}`}>{money(month.total_expenses)}</dd>
             </div>
             <div className={general ? "" : "col-span-2"}>
               <dt className={general ? `${quiet} max-md:sr-only` : "sr-only"}>Movimientos</dt>
@@ -133,6 +134,7 @@ export default function Wallets() {
     <div className="flex flex-col gap-3 text-ink md:gap-4">
       <PageHeader
         title="Carteras"
+        subtitle="Un movimiento puede estar en varias carteras, así que sus saldos no se suman"
         actions={
           <>
             <Button variant="surface" icon={<WalletIcon size={18} />} onClick={() => setForm({ wallet: null })}>
@@ -141,14 +143,14 @@ export default function Wallets() {
             <Button className="max-md:hidden" icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate()}>
               Nuevo movimiento
             </Button>
-            {/* En móvil la campana ya está en el encabezado. */}
-            <div className="hidden md:block">
+            {/* En móvil el tema y la campana ya están en el encabezado. */}
+            <div className="hidden items-center gap-2 md:flex">
+              <ThemeToggle look="plain" />
               <NotificationBell align="right" />
             </div>
           </>
         }
       />
-      <p className="text-sm text-muted">Un movimiento puede estar en varias carteras, así que sus saldos no se suman</p>
 
       {txStatus === "error" && (
         <Card>

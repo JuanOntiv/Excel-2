@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { KeyRound, Plus, UserCheck, UserX } from "lucide-react";
 import { listUsers, deactivateUser, reactivateUser } from "../api/admin";
 import { AccountRecoveryModal } from "../components/admin/AccountRecoveryModal";
+import { ThemeToggle } from "../components/common/ThemeToggle";
 import { NotificationBell } from "../components/notifications/NotificationBell";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -223,8 +224,9 @@ export default function Admin() {
             <Button className="max-md:hidden" icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate()}>
               Nuevo movimiento
             </Button>
-            {/* En móvil la campana ya está en el encabezado. */}
-            <div className="hidden md:block">
+            {/* En móvil el tema y la campana ya están en el encabezado. */}
+            <div className="hidden items-center gap-2 md:flex">
+              <ThemeToggle look="plain" />
               <NotificationBell align="right" />
             </div>
           </>

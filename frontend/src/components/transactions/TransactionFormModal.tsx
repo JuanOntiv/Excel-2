@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { Category, Transaction, TransactionType, Wallet } from "../../types";
 import { todayKey } from "../../utils/date";
-import { parseAmountInput, sanitizeAmountInput } from "../../utils/numberInput";
+import { amountErrorMessage, parseAmountInput, sanitizeAmountInput } from "../../utils/numberInput";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { Field } from "../ui/Field";
@@ -77,7 +77,7 @@ export function TransactionFormModal({ initialType, categories, wallets, default
 
     const parsedAmount = parseAmountInput(amount);
     if (isNaN(parsedAmount) || parsedAmount <= 0) {
-      setErrors({ amount: "El monto debe ser un número mayor a 0." });
+      setErrors({ amount: amountErrorMessage(amount) });
       amountRef.current?.focus();
       return;
     }

@@ -3,7 +3,9 @@ import { Ban, EllipsisVertical, Pause, Pencil, Play, Zap } from "lucide-react";
 import { CategoryMark } from "../categories/CategoryMark";
 import { Dialog } from "../ui/Dialog";
 import { EmptyState } from "../ui/EmptyState";
+import { Pager } from "../ui/Pager";
 import { FREQUENCY_LABELS } from "./frequencyLabels";
+import { usePages } from "../../hooks/usePages";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { formatDateOnly, formatSignedCurrency, todayKey } from "../../utils/date";
 import type { Category, RecurringStatus, RecurringTransaction } from "../../types";
@@ -24,6 +26,8 @@ const GROUPS: { status: RecurringStatus; title: string }[] = [
   { status: "cancelled", title: "Canceladas" },
 ];
 
+const PAGE_SIZE = 10;
+
 const ACTION =
   "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-muted hover:bg-chip hover:text-ink";
 
@@ -37,6 +41,10 @@ export function RecurringList({ items, categories, onEdit, onPause, onResume, on
   const isMobile = useIsMobile();
   // En móvil las acciones van en una hoja, con su nombre escrito.
   const [menuFor, setMenuFor] = useState<RecurringTransaction | null>(null);
+
+  // Se ordena por estado antes de cortar: así cada grupo sigue junto entre páginas.
+  const sorted = GROUPS.flatMap(({ status }) => items.filter((t) => t.status === status));
+  const { visible, page, totalPages, setPage } = usePages(sorted, PAGE_SIZE);
 
   if (items.length === 0) {
     return <EmptyState title="Sin recurrentes todavía" text="Anota tus pagos fijos para saber cuánto puedes gastar." />;
@@ -57,7 +65,7 @@ export function RecurringList({ items, categories, onEdit, onPause, onResume, on
   return (
     <div className="flex flex-col gap-4">
       {GROUPS.map(({ status, title }) => {
-        const group = items.filter((t) => t.status === status);
+        const group = visible.filter((t) => t.status === status);
         if (group.length === 0) return null;
         return (
           <div key={status}>
@@ -119,6 +127,7 @@ export function RecurringList({ items, categories, onEdit, onPause, onResume, on
           </div>
         );
       })}
+      <Pager label="Páginas de recurrentes" page={page} totalPages={totalPages} onChange={setPage} />
       {menuFor && (
         <Dialog title={menuFor.name} onClose={() => setMenuFor(null)}>
           <div className="flex flex-col gap-1">

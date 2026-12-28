@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { MemoryRouter, useLocation } from "react-router-dom";
@@ -127,6 +127,12 @@ describe("barra inferior", () => {
 });
 
 describe("cuenta", () => {
+  it("el encabezado de móvil cambia el tema sin abrir la cuenta", async () => {
+    renderIn(<MobileHeader />);
+    await userEvent.click(screen.getByRole("button", { name: "Cambiar a modo oscuro" }));
+    expect(toggleTheme).toHaveBeenCalledOnce();
+  });
+
   it("abre una hoja con las opciones y sin Administración", async () => {
     renderIn(<MobileHeader />);
     await userEvent.click(screen.getByRole("button", { name: "Cuenta" }));
@@ -138,7 +144,7 @@ describe("cuenta", () => {
     expect(toggleTheme).toHaveBeenCalledOnce();
     await userEvent.click(within(dialog).getByRole("button", { name: "Cerrar sesión" }));
     expect(logout).toHaveBeenCalledOnce();
-    expect(location()).toBe("/login");
+    await waitFor(() => expect(location()).toBe("/login"));
   });
 
   it("muestra Administración a administradores y se cierra al navegar", async () => {

@@ -42,6 +42,8 @@
   --lime: #c4ee3d;
   --wine: #6a1828;
   --gold: #e9b03c;
+  --sun: #fb923c;
+  --moon: #9333ea;
   --bar: #b9bdc4;
   --income: #17693f;
   --danger: #b3261e;
@@ -94,6 +96,8 @@
   --color-lime: var(--lime);
   --color-wine: var(--wine);
   --color-gold: var(--gold);
+  --color-sun: var(--sun);
+  --color-moon: var(--moon);
   --color-bar: var(--bar);
   --color-income: var(--income);
   --color-danger: var(--danger);
@@ -185,5 +189,29 @@ textarea:disabled {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* Cambio de tema: el nuevo se abre en círculo sobre el anterior (ver utils/themeReveal.ts). */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  animation: theme-reveal 450ms ease-in-out both;
+}
+
+@keyframes theme-reveal {
+  from {
+    clip-path: circle(0 at var(--reveal-x) var(--reveal-y));
+  }
+  to {
+    clip-path: circle(var(--reveal-radius) at var(--reveal-x) var(--reveal-y));
   }
 }

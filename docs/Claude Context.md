@@ -68,7 +68,7 @@ A full-stack personal finance manager. Success criteria: a deployed, production-
 17. **Branding: the name lives in `src/brand.ts`, the logo is an inline SVG drawn twice. Added 2026-08-02, redesigned 2026-12-25.** The app name used to be a `const APP_NAME` copy-pasted into Sidebar, Landing, Login and Register, plus a hardcoded `<title>` in `index.html` — five places to edit for a rename.
     - **`src/brand.ts` holds `APP_NAME` and nothing else, and must stay free of imports.** It is loaded by `vite.config.ts`, which runs in Node outside the app bundle: a single `import` of React, a `.png`, or anything browser-specific breaks the Vite config, not just a component.
     - **The `<title>` is injected at build time**, not set from React. `index.html` contains the literal `%APP_NAME%` and `brandHtmlPlugin` in `vite.config.ts` substitutes it via `transformIndexHtml` (which runs in dev *and* build). Chosen over `document.title` so the name is in the served HTML — no flash of a stale title, and crawlers/link previews that never execute the bundle still see it. Don't "simplify" this into a `useEffect`.
-    - **`src/components/brand/Logo.tsx` exposes `<Logo>` (three growing coin stacks, inline SVG, for small sizes), `<LogoArt>` (the detailed version, decorative, for large `bg-hero` surfaces) and `<Wordmark>` (the name in lowercase).** There is no image file. `public/favicon.svg` repeats the `<Logo>` drawing by hand, so a change to one must be copied to the other.
+    - **`src/components/brand/Logo.tsx` exposes `<Logo>` (three growing coin stacks, inline SVG, for small sizes), `<LogoArt>` (the detailed version, decorative, for large `bg-hero` surfaces) and `<Wordmark>` (the name in lowercase).** There is no image file. `public/favicon.svg` repeats the `<Logo>` drawing by hand, without the dark square, so a change to one must be copied to the other. Bump `?v=` in `index.html` when it changes, or browsers keep the old icon.
     - **One font family for everything: Plus Jakarta Sans**, via the Google Fonts `<link>` in `index.html`. `--font-display` and `--font-brand` remain as aliases of `--font-sans`.
 
 18. **Rate limiting: hay DOS sistemas y no se mezclan.** `app/utils/rate_limit.py` (`RateLimiter`) modela **backoff por fallos consecutivos** y solo lo usa el login. `app/utils/quota.py` (`QuotaLimiter`) cuenta **peticiones en una ventana deslizante** y es lo que usan las cuotas de escritura. Fusionarlos rompería `register_failure`/`reset` y sus tests.
@@ -146,6 +146,7 @@ Black and lime with wine and gold (redesign spec: `docs/superpowers/specs/2026-1
 - `canvas` (page), `card` (cards, sidebar, dialogs), `ink` (text), `muted` (secondary text), `line` (borders), `field` (input borders), `chip` and `track`
 - `hero` (dark highlight surface), `lime`, `wine`, `gold` — colored surfaces, used through `<Card tone>`; `on-accent` is the black text on lime and gold
 - `income`, `danger` — semantic states; `chart`, `series-in`, `series-out`, `bar` — graphs
+- `sun` (orange), `moon` (purple) — only the theme icon (`components/common/ThemeIcon.tsx`). Theme changes open in a circle from the pressed control: call `toggleTheme(element)`; `utils/themeReveal.ts` does the rest
 - Radii: `rounded-card` (28 px, 26 on phones), `rounded-control` (16), `rounded-chip` (12)
 
 Rules that are easy to break: lime and gold are never text on white; wine is neither an error color nor a graph color on dark; on a lime card the colors are the same in both themes. The focus ring changes on colored surfaces (`@layer base` in `index.css`). Use these tokens, not raw `gray-*`/`white`/`black`, and the pieces in `components/ui/`.
@@ -186,9 +187,10 @@ src/
 │   ├── useMonthOverview.ts         # the month for the home screen; data only when both stores are ready
 │   ├── useCategories.tsx / useWallets.tsx / useRecurring.tsx  # store reads; useCategories(includeHidden) filters client-side
 │   ├── useIsMobile.ts              # media query, not data
+│   ├── usePages.ts                 # corta una lista en páginas; se usa con ui/Pager
 │   └── useSelectedWallet.tsx       # localStorage-backed UI preference, not data
 ├── components/
-│   ├── ui/                 # Card, Button, Field, Dialog, ProgressBar, Segmented, Skeleton, EmptyState, ErrorState, PageHeader, Toaster
+│   ├── ui/                 # Card, Button, Field, Dialog, ProgressBar, Segmented, Pager, Skeleton, EmptyState, ErrorState, PageHeader, Toaster
 │   ├── layout/             # Sidebar (icon rail on tablet, full on desktop), BottomNav + MobileHeader + MovementsTabs (phone),
 │   │                         AccountMenu, AppShell, AuthLayout, navItems.ts
 │   ├── home/               # the cards of the home screen (pages/Dashboard.tsx)
@@ -196,7 +198,7 @@ src/
 │   ├── transactions/       # TransactionFormModal + transactionFilters.ts
 │   ├── charts/             # TimeBarChart, CategoryBars, ChartTooltip
 │   ├── categories/         # CategoryFormModal, CategoryMark (icon or initial on the category color), IconPicker, IconDialog (icon catalog in utils/categoryIcon.ts)
-│   ├── recurring/          # RecurringList, PendingConfirmationBanner, RecurringFormModal
+│   ├── recurring/          # RecurringList, UpcomingPayments, PendingConfirmationBanner, RecurringFormModal
 │   ├── wallets/            # WalletFormModal, WalletRuleFormModal, WalletRulesPanel, WalletSummary, describeRule.ts
 │   ├── goals/              # GoalItem, GoalFormModal, goalView.ts (state and caption, shared with the home card)
 │   ├── admin/              # AccountRecoveryModal

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChevronDown, Plus, Target } from "lucide-react";
 import { GoalFormModal } from "../components/goals/GoalFormModal";
 import { GoalItem } from "../components/goals/GoalItem";
+import { ThemeToggle } from "../components/common/ThemeToggle";
 import { NotificationBell } from "../components/notifications/NotificationBell";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -103,6 +104,7 @@ export default function Goals() {
     <div className="flex flex-col gap-3 text-ink md:gap-4">
       <PageHeader
         title="Metas"
+        subtitle="Ponte un objetivo de ahorro o un límite de gasto y sigue tu avance"
         actions={
           <>
             <Button variant="surface" icon={<Target size={18} />} onClick={() => setForm({ goal: null })}>
@@ -111,8 +113,9 @@ export default function Goals() {
             <Button className="max-md:hidden" icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate()}>
               Nuevo movimiento
             </Button>
-            {/* En móvil la campana ya está en el encabezado. */}
-            <div className="hidden md:block">
+            {/* En móvil el tema y la campana ya están en el encabezado. */}
+            <div className="hidden items-center gap-2 md:flex">
+              <ThemeToggle look="plain" />
               <NotificationBell align="right" />
             </div>
           </>

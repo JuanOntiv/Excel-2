@@ -16,6 +16,7 @@ import type { Category, GoalProgress, RecurringTransaction, Transaction, Transac
 
 vi.mock("../src/components/notifications/NotificationBell", () => ({ NotificationBell: () => null }));
 
+vi.mock("../src/context/ThemeContextValue", () => ({ useTheme: () => ({ theme: "light", toggleTheme: vi.fn() }) }));
 vi.mock("../src/context/ToastContextValue", () => ({ useToast: () => ({ toast: { success: vi.fn(), error: vi.fn() } }) }));
 
 const stamp = { is_active: true, created_at: "2026-01-01", updated_at: "2026-01-01" };

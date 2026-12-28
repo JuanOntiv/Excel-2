@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { Plus, Repeat } from "lucide-react";
 import { MovementsTabs } from "../components/layout/MovementsTabs";
+import { ThemeToggle } from "../components/common/ThemeToggle";
 import { NotificationBell } from "../components/notifications/NotificationBell";
 import { PendingConfirmationBanner } from "../components/recurring/PendingConfirmationBanner";
 import { RecurringFormModal } from "../components/recurring/RecurringFormModal";
 import { RecurringList } from "../components/recurring/RecurringList";
+import { UpcomingPayments } from "../components/recurring/UpcomingPayments";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { ErrorState } from "../components/ui/ErrorState";
@@ -133,17 +135,7 @@ export default function Recurring() {
         {payments.length === 0 ? (
           <p className="text-sm text-muted">No te queda nada por pagar este mes.</p>
         ) : (
-          <ul className="mt-3 divide-y divide-line">
-            {payments.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-3 py-2">
-                <div className="min-w-0">
-                  <p className="font-semibold">{p.name}</p>
-                  <p className="text-sm text-muted">{formatDateOnly(p.date, { day: "numeric", month: "long" })}</p>
-                </div>
-                <p className="ml-auto font-bold tabular-nums">{formatCurrency(p.amount)}</p>
-              </li>
-            ))}
-          </ul>
+          <UpcomingPayments payments={payments} />
         )}
       </>
     );
@@ -154,6 +146,7 @@ export default function Recurring() {
       <MovementsTabs />
       <PageHeader
         title="Recurrentes"
+        subtitle="Pagos e ingresos que se repiten cada cierto tiempo"
         actions={
           <>
             <Button variant="surface" icon={<Repeat size={18} />} onClick={() => setForm({ recurring: null })}>
@@ -162,8 +155,9 @@ export default function Recurring() {
             <Button className="max-md:hidden" icon={<Plus size={18} strokeWidth={2.6} />} onClick={() => openCreate()}>
               Nuevo movimiento
             </Button>
-            {/* En móvil la campana ya está en el encabezado. */}
-            <div className="hidden md:block">
+            {/* En móvil el tema y la campana ya están en el encabezado. */}
+            <div className="hidden items-center gap-2 md:flex">
+              <ThemeToggle look="plain" />
               <NotificationBell align="right" />
             </div>
           </>

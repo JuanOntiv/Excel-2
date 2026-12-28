@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Logo, Wordmark } from "../brand/Logo";
+import { ThemeToggle } from "../common/ThemeToggle";
 import { NotificationBell } from "../notifications/NotificationBell";
 import { AccountMenu } from "./AccountMenu";
 
@@ -11,6 +12,7 @@ export function MobileHeader() {
         <Wordmark className="pb-1 text-ink" />
       </Link>
       <div className="flex shrink-0 items-center gap-1">
+        <ThemeToggle look="plain" />
         <NotificationBell align="right" />
         <AccountMenu placement="sheet" />
       </div>

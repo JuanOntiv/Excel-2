@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MockAdapter from "axios-mock-adapter";
 import { MemoryRouter } from "react-router-dom";
@@ -17,6 +17,7 @@ import { formatCurrency } from "../src/utils/date";
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 const confirm = vi.hoisted(() => vi.fn());
+vi.mock("../src/context/ThemeContextValue", () => ({ useTheme: () => ({ theme: "light", toggleTheme: vi.fn() }) }));
 vi.mock("../src/context/ToastContextValue", () => ({ useToast: () => ({ toast }) }));
 vi.mock("../src/context/ConfirmContextValue", () => ({ useConfirm: () => confirm }));
 vi.mock("../src/components/notifications/NotificationBell", () => ({ NotificationBell: () => null }));
@@ -104,6 +105,15 @@ describe("por confirmar", () => {
     expect(screen.queryByText("Gimnasio")).not.toBeInTheDocument();
   });
 
+  it("con más de cinco pendientes las reparte en páginas", async () => {
+    const user = show(Array.from({ length: 6 }, (_, i) => rec(`Pago ${i + 1}`, { auto_execute: false, next_execution: "2026-12-05" })));
+    const card = within(section("Por confirmar"));
+    expect(card.getAllByRole("listitem")).toHaveLength(5);
+    await user.click(card.getByRole("button", { name: "Página siguiente" }));
+    expect(card.getAllByRole("listitem")).toHaveLength(1);
+    expect(card.getByText("2 de 2")).toBeInTheDocument();
+  });
+
   it("sin pendientes no aparece", () => {
     show([rec("Renta")]);
     expect(screen.queryByRole("heading", { name: "Por confirmar" })).not.toBeInTheDocument();
@@ -127,6 +137,15 @@ describe("lo que falta este mes", () => {
     expect(card.getAllByRole("listitem")).toHaveLength(4);
   });
 
+  it("con más de cinco pagos los reparte en páginas y el total sigue siendo de todos", async () => {
+    const user = show(Array.from({ length: 6 }, (_, i) => rec(`Pago ${i + 1}`)));
+    const card = within(section("Lo que falta este mes"));
+    expect(card.getAllByRole("listitem")).toHaveLength(5);
+    await user.click(card.getByRole("button", { name: "Página siguiente" }));
+    expect(card.getAllByRole("listitem")).toHaveLength(1);
+    expect(card.getByTestId("upcoming-total")).toHaveTextContent(formatCurrency(600));
+  });
+
   it("no muestra un total con los movimientos a medio cargar", () => {
     useTransactionsStore.setState({ items: [], status: "partial" });
     show(items);
@@ -147,6 +166,25 @@ describe("todas", () => {
     expect(within(group("Pausadas")).getByRole("button", { name: "Reanudar Luz" })).toBeInTheDocument();
     expect(within(group("Pausadas")).getByRole("button", { name: "Cancelar Luz" })).toBeInTheDocument();
     expect(within(group("Canceladas")).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("con muchas recurrencias las reparte en páginas, sin perder el orden por estado", async () => {
+    const active = Array.from({ length: 10 }, (_, i) => rec(`Pago ${i + 1}`));
+    const user = show([rec("Vieja", { status: "paused" }), ...active]);
+    const todas = within(section("Todas"));
+    expect(within(group("Activas")).getAllByRole("listitem")).toHaveLength(10);
+    expect(screen.queryByRole("list", { name: "Pausadas" })).not.toBeInTheDocument();
+    expect(todas.getByRole("button", { name: "Página anterior" })).toBeDisabled();
+
+    await user.click(todas.getByRole("button", { name: "Página siguiente" }));
+    expect(within(group("Pausadas")).getByText("Vieja")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Activas" })).not.toBeInTheDocument();
+    expect(todas.getByRole("button", { name: "Página siguiente" })).toBeDisabled();
+
+    // Si la última página se queda vacía, se vuelve a la anterior.
+    act(() => useRecurringStore.setState({ items: active }));
+    expect(within(group("Activas")).getAllByRole("listitem")).toHaveLength(10);
+    expect(todas.queryByRole("button", { name: "Página siguiente" })).not.toBeInTheDocument();
   });
 
   it("dice si se registra sola o pide confirmación", () => {
