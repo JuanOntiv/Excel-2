@@ -8,7 +8,6 @@ status de negocio; el numero de avance siempre se deriva de las transacciones.
 """
 from uuid import UUID
 from datetime import datetime, date
-from typing import Optional
 
 from sqlmodel import Session, select
 

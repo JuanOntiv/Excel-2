@@ -2,7 +2,6 @@ from datetime import datetime
 from uuid import UUID, uuid4
 from typing import Optional, TYPE_CHECKING
 from sqlmodel import SQLModel, Field, Relationship, UniqueConstraint
-from sqlalchemy import String
 
 if TYPE_CHECKING:
     from app.models.users import User

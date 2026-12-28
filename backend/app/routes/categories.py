@@ -1,6 +1,6 @@
 from datetime import datetime
 from uuid import UUID
-from typing import List, Optional
+from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlmodel import Session, select
